@@ -77,6 +77,7 @@ internal static class Program
         Check(!panel.IsVisible && !Native.Paste(IntPtr.Zero), "dismissal and invalid target guard");
         TestSearch(panel);
         TestImages(panel);
+        TestWebP();
         TestTheme(panel);
         TestAppearance(panel);
         panel.Close();
@@ -244,6 +245,34 @@ internal static class Program
         finally { File.Delete(path); }
     }
 
+    // Two independently encoded pixels: opaque red followed by half-transparent blue.
+    private static byte[] WebPSample() => Convert.FromBase64String(
+        "UklGRiAAAABXRUJQVlA4TBMAAAAvAQAAEA8Q+z//B/yPChWI6H8AAA==");
+
+    private static void TestWebP()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.WEBP");
+        File.WriteAllBytes(path, WebPSample());
+        try
+        {
+            var image = ClipboardHistory.ReadImageFile(path)!;
+            Check(image.ForPaste(true).GetFileDropList()[0] == path, "WebP file retained for Explorer");
+            var bitmap = new FormatConvertedBitmap(image.ForPaste(false).GetImage(), PixelFormats.Bgra32, null, 0);
+            byte[] pixels = new byte[8];
+            bitmap.CopyPixels(pixels, 8, 0);
+            Check(pixels.SequenceEqual(new byte[] {0, 0, 255, 255, 255, 0, 0, 127}), "WebP lossless pixels and transparency");
+        }
+        finally { File.Delete(path); }
+        byte[] lossy = Convert.FromBase64String("UklGRlgAAABXRUJQVlA4WAoAAAAQAAAAAQAAAAAAQUxQSAMAAAAA/38AVlA4IC4AAACwAQCdASoCAAEAAgA0JaACdAEO9qOAAP77n66X+fKPhf/qDP/9Wh//y0P1uAAA");
+        Check(ClipImage.Read(lossy)?.Thumbnail?.PixelWidth == 2, "lossy WebP thumbnail");
+        byte[] animation = Convert.FromBase64String("UklGRoYAAABXRUJQVlA4WAoAAAASAAAAAQAAAAAAQU5JTQYAAAAAAAAAAABBTk1GKgAAAAAAAAAAAAEAAAAAAHgAAAJWUDhMEgAAAC8BAAAQDxDzv///AwwVGdH/AEFOTUYoAAAAAAAAAAAAAQAAAAAAeAAAAFZQOEwPAAAALwEAAAAH0P+I/gciov8BAA==");
+        var first = ClipImage.Read(animation)!.Image!.Decode();
+        var firstPixels = new byte[8];
+        new FormatConvertedBitmap(first, PixelFormats.Bgra32, null, 0).CopyPixels(firstPixels, 8, 0);
+        Check(firstPixels[2] == 255 && firstPixels[7] == 127, "animated WebP uses first frame");
+        Check(ClipImage.Read(WebPSample()[..16]) == null, "truncated WebP ignored");
+    }
+
     [DllImport("user32", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr CreateWindowStationW(string name, uint flags, uint access, IntPtr security);
     [DllImport("user32", SetLastError = true)] private static extern bool SetProcessWindowStation(IntPtr station);
@@ -283,12 +312,22 @@ internal static class Program
         imageData.SetData("PNG", new MemoryStream(png));
         Clipboard.SetDataObject(imageData, true);
         Check(history.TryCapture(source.Handle) && history.Snapshot()[0].Image!.Png.SequenceEqual(png), "image preferred over caption");
+        foreach (string format in new[] { "image/webp", "WebP" })
+        {
+            var web = new DataObject();
+            web.SetData(format, new MemoryStream(WebPSample()), false);
+            Clipboard.SetDataObject(web, true);
+            var fresh = new ClipboardHistory();
+            Check(fresh.TryCapture(source.Handle) && fresh.Snapshot().Single().Image?.Decode().PixelWidth == 2,
+                $"Windows clipboard captures raw {format}");
+            if (format == "WebP") history = fresh;
+        }
         var saved = history.Snapshot()[0];
         Clipboard.SetText("replacement");
         history.TryCapture(source.Handle);
         Clipboard.SetDataObject(saved.ForPaste(false), true);
-        Check(Clipboard.GetImage()?.PixelWidth == 2 && ((MemoryStream)Clipboard.GetData("PNG")!).ToArray().SequenceEqual(png),
-            "old image restored to live clipboard as bitmap and transparent PNG");
+        Check(Clipboard.GetImage()?.PixelWidth == 2 && ((MemoryStream)Clipboard.GetData("PNG")!).ToArray().SequenceEqual(saved.Image!.Png),
+            "historical WebP restored to live clipboard as bitmap and transparent PNG");
         var editor = new System.Windows.Controls.RichTextBox();
         var window = new Window { Content = editor, Width = 300, Height = 150, Title = "ClipRing image paste test" };
         window.Show();

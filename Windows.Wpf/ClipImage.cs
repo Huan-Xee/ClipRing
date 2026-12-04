@@ -2,7 +2,9 @@ using System;
 using System.Buffers.Binary;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using SkiaSharp;
 
 namespace ClipRing.Wpf;
 
@@ -33,13 +35,25 @@ internal sealed record ClipImage(byte[] Png, BitmapSource Thumbnail, string? Pat
         {
             if (dib) bytes = WrapDib(bytes);
             using var input = new MemoryStream(bytes, writable: false);
-            var decoder = BitmapDecoder.Create(input, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
-            var frame = decoder.Frames[0];
+            BitmapFrame frame;
+            bool alreadyPng = false;
+            if (bytes.Length >= 12 && bytes.AsSpan(0, 4).SequenceEqual("RIFF"u8) &&
+                bytes.AsSpan(8, 4).SequenceEqual("WEBP"u8))
+            {
+                if (DecodeWebP(bytes) is not BitmapFrame decoded) return null;
+                frame = decoded;
+            }
+            else
+            {
+                var decoder = BitmapDecoder.Create(input, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
+                frame = decoder.Frames[0];
+                alreadyPng = decoder is PngBitmapDecoder;
+            }
             int w = frame.PixelWidth, h = frame.PixelHeight;
             if (w < 1 || h < 1 || (long)w * h > MaxPixels) return null;
 
             byte[] png = bytes;
-            if (decoder is not PngBitmapDecoder)
+            if (!alreadyPng)
             {
                 var encoder = new PngBitmapEncoder();
                 encoder.Frames.Add(frame);
@@ -58,6 +72,22 @@ internal sealed record ClipImage(byte[] Png, BitmapSource Thumbnail, string? Pat
         {
             return null;
         }
+    }
+
+    // Decode the first frame without depending on an optional Windows Store codec.
+    private static BitmapFrame? DecodeWebP(byte[] bytes)
+    {
+        using var data = SKData.CreateCopy(bytes);
+        using var codec = SKCodec.Create(data);
+        if (codec == null || codec.EncodedFormat != SKEncodedImageFormat.Webp) return null;
+        int width = codec.Info.Width, height = codec.Info.Height;
+        if (width < 1 || height < 1 || (long)width * height > MaxPixels) return null;
+        var info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Unpremul);
+        using var pixels = new SKBitmap(info);
+        var buffer = pixels.GetPixels();
+        if (buffer == IntPtr.Zero || codec.GetPixels(info, buffer) != SKCodecResult.Success) return null;
+        return BitmapFrame.Create(BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32,
+            null, buffer, pixels.ByteCount, pixels.RowBytes));
     }
 
     // Clipboard DIBs omit the 14-byte bitmap file header used by the Windows decoder.

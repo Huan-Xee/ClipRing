@@ -9,6 +9,12 @@
     <ApplicationIcon>../Windows/packaging/clipring.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="ClipRing.Wpf.Smoke"/>
+    <InternalsVisibleTo Include="ClipRing.Wpf.Smoke" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.159.0" GeneratePathProperty="true" />
+    <None Include="$(PkgSkiaSharp_NativeAssets_Win32)/LICENSE.txt;$(PkgSkiaSharp_NativeAssets_Win32)/THIRD-PARTY-NOTICES.txt"
+          Link="licenses/SkiaSharp/%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

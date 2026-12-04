@@ -48,6 +48,8 @@ internal sealed class ClipboardHistory
     private readonly uint restored = RegisterClipboardFormatW(RestoredFormat);
     private readonly uint png = RegisterClipboardFormatW("PNG");
     private readonly uint mimePng = RegisterClipboardFormatW("image/png");
+    private readonly uint mimeWebP = RegisterClipboardFormatW("image/webp");
+    private readonly uint webP = RegisterClipboardFormatW("WebP");
     [DllImport("shell32", CharSet = CharSet.Unicode)]
     private static extern uint DragQueryFileW(IntPtr drop, uint index, StringBuilder? path, uint length);
 
@@ -82,7 +84,7 @@ internal sealed class ClipboardHistory
     {
         if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal)) return null;
         string ext = Path.GetExtension(path).ToLowerInvariant();
-        if (ext is not (".png" or ".bmp" or ".jpg" or ".jpeg" or ".gif" or ".tif" or ".tiff")) return null;
+        if (ext is not (".png" or ".bmp" or ".jpg" or ".jpeg" or ".gif" or ".tif" or ".tiff" or ".webp")) return null;
         try
         {
             if (new DriveInfo(Path.GetPathRoot(path)!).DriveType == DriveType.Network) return null;
@@ -106,7 +108,7 @@ internal sealed class ClipboardHistory
     internal bool TryCapture(IntPtr owner)
     {
         if (!OpenClipboard(owner)) return false;
-        byte[]? encoded, dib;
+        byte[]? encoded, webpBytes, dib;
         string? path;
         try
         {
@@ -123,8 +125,9 @@ internal sealed class ClipboardHistory
             }
             path = IsClipboardFormatAvailable(15) ? SingleFile() : null;
             encoded = ReadBytes(png, MaxBytes) ?? ReadBytes(mimePng, MaxBytes);
+            webpBytes = encoded == null ? ReadBytes(mimeWebP, MaxBytes) ?? ReadBytes(webP, MaxBytes) : null;
             dib = encoded == null ? ReadBytes(17, ClipImage.MaxDibBytes) ?? ReadBytes(8, ClipImage.MaxDibBytes) : null;
-            if (path == null && encoded == null && dib == null)
+            if (path == null && encoded == null && webpBytes == null && dib == null)
             {
                 if (ReadBytes(13, MaxBytes + 2) is byte[] utf16)
                 {
@@ -138,6 +141,7 @@ internal sealed class ClipboardHistory
         finally { CloseClipboard(); }
         Clip? image = path == null ? null : ReadImageFile(path);
         if (image == null && encoded != null) image = ClipImage.Read(encoded);
+        if (image == null && webpBytes != null) image = ClipImage.Read(webpBytes);
         if (image == null && dib != null) image = ClipImage.Read(dib, dib: true);
         if (image != null) Remember(image);
         return true;
