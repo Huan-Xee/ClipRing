@@ -1,0 +1,38 @@
+<Window x:Class="ClipRing.Wpf.HistoryWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="剪贴环" Width="356" SizeToContent="Height" WindowStyle="None"
+    ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
+    AllowsTransparency="True" Background="Transparent" FontFamily="Segoe UI, Microsoft YaHei UI">
+  <Window.Resources>
+    <SolidColorBrush x:Key="Selection" Color="#D5EDE4"/>
+    <Style TargetType="ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Template">
+        <Setter.Value><ControlTemplate TargetType="ListBoxItem">
+          <Border x:Name="Row" CornerRadius="6" Padding="11,8" Margin="0,1">
+            <ContentPresenter/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsSelected" Value="True">
+              <Setter TargetName="Row" Property="Background" Value="{StaticResource Selection}"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+  <Border Background="#FAFCFB" BorderBrush="#ABBFB7" BorderThickness="1" CornerRadius="12" Padding="12">
+    <StackPanel>
+      <TextBlock Text="剪贴历史" FontSize="16" FontWeight="SemiBold" Foreground="#16382F" Margin="9,3,0,8"/>
+      <ListBox x:Name="Rows" Background="Transparent" BorderThickness="0" Focusable="False"
+          IsHitTestVisible="False" MaxHeight="274" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemTemplate><DataTemplate>
+          <TextBlock Text="{Binding Preview}" TextTrimming="CharacterEllipsis" Foreground="#182D26" FontSize="14"/>
+        </DataTemplate></ListBox.ItemTemplate>
+      </ListBox>
+      <TextBlock Text="点按 Ctrl 切换   ·   松开 V 粘贴   ·   Esc 取消" Foreground="#4F655C"
+          FontSize="12" Margin="9,10,0,2"/>
+    </StackPanel>
+  </Border>
+</Window>
