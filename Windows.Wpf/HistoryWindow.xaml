@@ -31,7 +31,14 @@
       <ListBox x:Name="Rows" Background="Transparent" BorderThickness="0" Focusable="False"
           IsHitTestVisible="False" MaxHeight="274" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
         <ListBox.ItemTemplate><DataTemplate>
-          <TextBlock Text="{Binding Preview}" TextTrimming="CharacterEllipsis" Foreground="#182D26" FontSize="14"/>
+          <DockPanel>
+            <Image Source="{Binding Thumbnail}" Width="46" Height="32" Margin="0,0,8,0" Stretch="Uniform">
+              <Image.Style><Style TargetType="Image"><Style.Triggers>
+                <DataTrigger Binding="{Binding Thumbnail}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+              </Style.Triggers></Style></Image.Style>
+            </Image>
+            <TextBlock Text="{Binding Preview}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="#182D26" FontSize="14"/>
+          </DockPanel>
         </DataTemplate></ListBox.ItemTemplate>
       </ListBox>
       <TextBlock x:Name="Hint" Text="Ctrl 切换   ·   F 搜索   ·   松开 V 粘贴   ·   Esc 取消" Foreground="#4F655C"

@@ -1,9 +1,12 @@
 using System;
 using System.Linq;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using ClipRing.Wpf;
 
 internal static class Program
@@ -20,6 +23,14 @@ internal static class Program
         if (args.Contains("--clipboard"))
         {
             TestPrivateClipboard();
+            return;
+        }
+        if (args.Contains("--runner-clipboard"))
+        {
+            if (Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") != "github-hosted" ||
+                Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true")
+                throw new InvalidOperationException("This test uses the disposable GitHub-hosted runner clipboard.");
+            TestClipboard();
             return;
         }
         var keys = new Gesture();
@@ -65,6 +76,7 @@ internal static class Program
         panel.Hide();
         Check(!panel.IsVisible && !Native.Paste(IntPtr.Zero), "dismissal and invalid target guard");
         TestSearch(panel);
+        TestImages(panel);
         panel.Close();
         app.Shutdown();
     }
@@ -112,6 +124,52 @@ internal static class Program
         target.Close();
     }
 
+    private static byte[] SamplePng()
+    {
+        var source = BitmapSource.Create(2, 1, 96, 96, PixelFormats.Bgra32, null,
+            new byte[] { 0, 0, 255, 255, 255, 0, 0, 127 }, 8);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(source));
+        using var bytes = new MemoryStream();
+        encoder.Save(bytes);
+        return bytes.ToArray();
+    }
+
+    private static void TestImages(HistoryWindow panel)
+    {
+        byte[] png = SamplePng();
+        var image = ClipImage.Read(png)!;
+        var history = new ClipboardHistory();
+        history.Remember(image);
+        history.Remember("新文本");
+        panel.Open(history.Snapshot());
+        panel.Advance();
+        Check(panel.Selection == image && image.Thumbnail?.PixelWidth == 2, "historical image selectable with thumbnail");
+        var payload = panel.Selection!.ForPaste(false);
+        Check(payload.ContainsImage() && payload.GetImage().PixelWidth == 2, "bitmap format for image editors");
+        Check(((MemoryStream)payload.GetData("PNG")!).ToArray().SequenceEqual(png), "transparent PNG bytes preserved");
+        panel.Hide();
+        history.Remember(ClipImage.Read(png)!);
+        Check(history.Snapshot().Length == 2 && history.Snapshot()[0].Image != null, "image deduplicated and promoted");
+        byte[] dib = new byte[44]; // 1x1 uncompressed 24-bit DIB with one red pixel.
+        dib[0] = 40; dib[4] = dib[8] = dib[12] = 1; dib[14] = 24; dib[42] = 255;
+        var converted = ClipImage.Read(dib, dib: true)!.Image!.Decode();
+        var pixels = new byte[4];
+        new FormatConvertedBitmap(converted, PixelFormats.Bgra32, null, 0).CopyPixels(pixels, 4, 0);
+        Check(pixels.SequenceEqual(new byte[] { 0, 0, 255, 255 }), "native screenshot DIB preserves pixel values");
+        Check(ClipImage.Read(new byte[12], dib: true) == null, "truncated bitmap skipped");
+        string path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.png");
+        File.WriteAllBytes(path, png);
+        try
+        {
+            var file = ClipboardHistory.ReadImageFile(path)!;
+            Check(file.ForPaste(true).GetFileDropList()[0] == path, "Explorer receives image file reference");
+            File.Delete(path);
+            Check(file.ForPaste(false).ContainsImage(), "captured pixels survive deletion of original file");
+        }
+        finally { File.Delete(path); }
+    }
+
     [DllImport("user32", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr CreateWindowStationW(string name, uint flags, uint access, IntPtr security);
     [DllImport("user32", SetLastError = true)] private static extern bool SetProcessWindowStation(IntPtr station);
@@ -127,6 +185,11 @@ internal static class Program
         if (!SetProcessWindowStation(station)) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "SetProcessWindowStation");
         var desktop = CreateDesktopW("TestDesk", IntPtr.Zero, IntPtr.Zero, 0, 0x1FF, IntPtr.Zero);
         Check(desktop != IntPtr.Zero && SetThreadDesktop(desktop) && GetProcessWindowStation() == station, "clipboard isolated");
+        TestClipboard();
+    }
+
+    private static void TestClipboard()
+    {
         var history = new ClipboardHistory();
         using var source = new HwndSource(new HwndSourceParameters("Clipboard test"));
         Clipboard.SetText("示例\r\nSample");
@@ -136,5 +199,26 @@ internal static class Program
         data.SetData("ExcludeClipboardContentFromMonitorProcessing", new System.IO.MemoryStream(new byte[4]));
         Clipboard.SetDataObject(data, true);
         Check(history.TryCapture(source.Handle) && history.Snapshot().Length == 1, "excluded clipboard ignored");
+
+        var png = SamplePng();
+        var sourceImage = ClipImage.Read(png)!.Image!.Decode();
+        Clipboard.SetImage(sourceImage); // CF_BITMAP, Windows supplies DIB formats.
+        Check(history.TryCapture(source.Handle) && history.Snapshot()[0].Image != null, "system bitmap captured");
+        var imageData = new DataObject();
+        imageData.SetText("Image caption");
+        imageData.SetData("PNG", new MemoryStream(png));
+        Clipboard.SetDataObject(imageData, true);
+        Check(history.TryCapture(source.Handle) && history.Snapshot()[0].Image!.Png.SequenceEqual(png), "image preferred over caption");
+        var saved = history.Snapshot()[0];
+        Clipboard.SetText("replacement");
+        history.TryCapture(source.Handle);
+        Clipboard.SetDataObject(saved.ForPaste(false), true);
+        Check(Clipboard.GetImage()?.PixelWidth == 2 && ((MemoryStream)Clipboard.GetData("PNG")!).ToArray().SequenceEqual(png),
+            "old image restored to live clipboard as bitmap and transparent PNG");
+        var editor = new System.Windows.Controls.RichTextBox();
+        editor.Paste();
+        var pasted = editor.Document.Blocks.OfType<System.Windows.Documents.Paragraph>().SelectMany(p => p.Inlines)
+            .OfType<System.Windows.Documents.InlineUIContainer>().Any(i => i.Child is System.Windows.Controls.Image);
+        Check(pasted, "rich text editor pastes restored image");
     }
 }

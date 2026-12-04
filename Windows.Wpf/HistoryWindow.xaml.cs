@@ -8,11 +8,6 @@ using System.Windows.Interop;
 
 namespace ClipRing.Wpf;
 
-internal sealed record Clip(string Text)
-{
-    public string Preview => Text[..Math.Min(Text.Length, 160)].Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ');
-}
-
 public partial class HistoryWindow : Window
 {
     internal readonly IntPtr Handle;

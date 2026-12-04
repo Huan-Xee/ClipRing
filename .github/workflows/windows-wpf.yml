@@ -17,7 +17,7 @@ jobs:
           dotnet-version: '10.0.x'
       - name: 验证长按手势、面板选取与前台窗口
         run: dotnet run --project Tests/Windows.Wpf.Smoke -c Release
-      - name: 在独立窗口站验证剪贴板
-        run: dotnet run --project Tests/Windows.Wpf.Smoke -c Release --no-build -- --clipboard
+      - name: 在临时 Windows 测试机验证图片剪贴板与富文本粘贴
+        run: dotnet run --project Tests/Windows.Wpf.Smoke -c Release --no-build -- --runner-clipboard
       - name: 构建 x64 独立程序
         run: dotnet publish Windows.Wpf -c Release -r win-x64 --self-contained true -o dist/windows-wpf/x64

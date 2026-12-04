@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace ClipRing.Wpf;
 
@@ -11,6 +12,13 @@ internal static class Native
     [DllImport("user32")] internal static extern bool UnhookWindowsHookEx(IntPtr hook);
     [DllImport("user32")] internal static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr message, IntPtr data);
     [DllImport("user32")] internal static extern IntPtr GetForegroundWindow();
+    [DllImport("user32", CharSet = CharSet.Unicode)] private static extern int GetClassNameW(IntPtr hwnd, StringBuilder name, int length);
+    internal static bool IsFileTarget(IntPtr hwnd)
+    {
+        var name = new StringBuilder(64);
+        GetClassNameW(hwnd, name, name.Capacity);
+        return name.ToString() is "CabinetWClass" or "ExploreWClass" or "Progman" or "WorkerW";
+    }
     [DllImport("user32")] private static extern short GetAsyncKeyState(int key);
     internal static bool Down(int key) => GetAsyncKeyState(key) < 0;
     internal static bool Modified => Down(0x10) || Down(0x12) || Down(0x5B) || Down(0x5C);

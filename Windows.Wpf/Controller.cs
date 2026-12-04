@@ -1,6 +1,7 @@
 using System;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
@@ -19,6 +20,7 @@ internal sealed class Controller : IDisposable
     private readonly IntPtr hook;
     private IntPtr target;
     private int retries;
+    private bool capturing, pendingCapture, disposed;
     internal event Action? PasteFailed;
 
     internal Controller(HistoryWindow panel)
@@ -51,10 +53,19 @@ internal sealed class Controller : IDisposable
         return IntPtr.Zero;
     }
 
-    private void Capture()
+    private async void Capture()
     {
         retry.Stop();
-        if (!history.TryCapture(panel.Handle) && retries++ < 8) retry.Start();
+        if (capturing) { pendingCapture = true; return; }
+        capturing = true;
+        do
+        {
+            pendingCapture = false;
+            bool captured = await Task.Run(() => history.TryCapture(IntPtr.Zero));
+            if (disposed) return;
+            if (!captured && !pendingCapture && retries++ < 8) retry.Start();
+        } while (pendingCapture);
+        capturing = false;
     }
 
     private IntPtr OnKey(int code, IntPtr message, IntPtr data)
@@ -154,13 +165,15 @@ internal sealed class Controller : IDisposable
     private void PasteSelection(IntPtr destination, Clip selection)
     {
         if (Native.GetForegroundWindow() != destination || Native.Modified) return;
-        try { Clipboard.SetDataObject(selection.Text, true); }
+        try { Clipboard.SetDataObject(selection.ForPaste(selection.Image?.Path != null && Native.IsFileTarget(destination)), true); }
         catch (ExternalException) { PasteFailed?.Invoke(); return; }
+        history.Remember(selection);
         if (!Native.Paste(destination)) PasteFailed?.Invoke();
     }
 
     public void Dispose()
     {
+        disposed = true;
         panel.SearchFinished -= FinishSearch;
         hold.Stop();
         retry.Stop();
