@@ -77,9 +77,43 @@ internal static class Program
         Check(!panel.IsVisible && !Native.Paste(IntPtr.Zero), "dismissal and invalid target guard");
         TestSearch(panel);
         TestImages(panel);
+        TestTheme(panel);
         panel.Close();
         app.Shutdown();
     }
+
+    // Set the XAML ThemeMode from code only in this test, without changing the user's settings.
+#pragma warning disable WPF0001
+    private static void TestTheme(HistoryWindow panel)
+    {
+        panel.Open([new Clip("系统选中项"), new Clip("普通记录")]);
+        Check(panel.ThemeMode == ThemeMode.System, "panel follows Windows theme");
+        Color Apply(ThemeMode mode)
+        {
+            panel.ThemeMode = mode;
+            panel.UpdateLayout();
+            var surface = (SolidColorBrush)panel.Surface.Background;
+            var hint = (SolidColorBrush)panel.Hint.Foreground;
+            Check(surface.Color.A == 255 && surface.Color != hint.Color, $"{mode} panel and hint brushes resolve");
+            var row = (System.Windows.Controls.ListBoxItem)panel.Rows.ItemContainerGenerator.ContainerFromIndex(0);
+            Check(row.IsSelected && row.Template != null, $"{mode} system list selection template");
+            return surface.Color;
+        }
+        var light = Apply(ThemeMode.Light);
+        var dark = Apply(ThemeMode.Dark);
+        if (!SystemParameters.HighContrast) Check(light.R > dark.R, "panel surface switches from light to dark");
+        Apply(ThemeMode.System);
+        var contrast = new ResourceDictionary { Source = new Uri(
+            "pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent.HC.xaml") };
+        panel.Resources.MergedDictionaries.Add(contrast);
+        panel.UpdateLayout();
+        Check(((SolidColorBrush)panel.Surface.Background).Color == SystemColors.WindowColor &&
+            ((SolidColorBrush)panel.Hint.Foreground).Color == SystemColors.WindowTextColor,
+            "high contrast uses Windows window and text colors");
+        panel.Resources.MergedDictionaries.Remove(contrast);
+        panel.Hide();
+    }
+#pragma warning restore WPF0001
 
     private static void TestSearch(HistoryWindow panel)
     {

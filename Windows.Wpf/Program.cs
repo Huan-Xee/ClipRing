@@ -18,6 +18,7 @@ internal static class Program
             MessageBox.Show("剪贴环已在运行。要试用 WPF 版，请先从托盘退出当前版本。", "剪贴环");
             return 0;
         }
+        Forms.Application.SetColorMode(Forms.SystemColorMode.System);
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         try
         {
