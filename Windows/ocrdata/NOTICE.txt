@@ -1,0 +1,14 @@
+ClipRing offline OCR model
+
+chi_sim.traineddata is distributed by the Tesseract OCR project under the
+Apache License, Version 2.0 (included in LICENSE). The model is unchanged.
+
+Upstream release: tesseract-ocr/tessdata_fast 4.1.0
+https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0
+https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/chi_sim.traineddata
+Bytes: 2469156
+SHA-256: a5fcb6f0db1e1d6d8522f39db4e848f05984669172e584e8d76b6b3141e1f730
+
+The simplified-Chinese model also recognizes Latin letters and digits.
+Only this model is loaded, including on 32-bit Windows. The small testdata
+images contain text rendered for this project's recognition tests.

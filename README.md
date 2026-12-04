@@ -1,12 +1,18 @@
 # 剪贴环
 
-原生 macOS 菜单栏应用，短按 ⌘V 照常粘贴，长按 ⌘V 可以选择并粘贴之前拷贝的内容。
+剪贴环是适用于 Windows 和 macOS 的剪贴板历史工具。长按粘贴快捷键可以取回之前复制的文字、文件或图片，也可以用图片里的文字搜索历史。
 
-**DMG 安装包适用于 Apple 芯片 Mac（ARM64），系统要求 macOS 13 或更高版本。**
+| 系统 | 下载安装 |
+| --- | --- |
+| Windows 11、Windows 10（Intel / AMD，64 位） | [Windows x64 安装包](https://github.com/Huan-Xee/ClipRing/releases/download/windows-v1.0.0/ClipRing-Setup-x64.exe) |
+| Windows 10（32 位） | [Windows x86 安装包](https://github.com/Huan-Xee/ClipRing/releases/download/windows-v1.0.0/ClipRing-Setup-x86.exe) |
+| macOS 13 或更高版本，Apple 芯片 Mac（ARM64） | [macOS DMG 发布页](https://github.com/Huan-Xee/ClipRing/releases/tag/v1.2.1) |
 
-## 开始使用
+**Windows 快捷键**：长按 Ctrl+V 打开历史，保持 V 按下，点按 Ctrl 循环选择，松开 V 粘贴。在列表中按住 V 点 F 可搜索文字、文件名和图片中的文字，按回车粘贴。[Windows 使用与构建说明](Windows/README.md)
 
-1. 从 [GitHub Releases](https://github.com/Huan-Xee/ClipRing/releases/latest) 下载适用于 Apple 芯片 Mac 的 DMG。双击打开，将「剪贴环.app」拖入「Applications」，然后从「应用程序」启动。
+## macOS 开始使用
+
+1. 从 [GitHub Releases](https://github.com/Huan-Xee/ClipRing/releases/tag/v1.2.1) 下载适用于 Apple 芯片 Mac 的 DMG。双击打开，将「剪贴环.app」拖入「Applications」，然后从「应用程序」启动。
 2. 在首次启动窗口点「打开辅助功能设置」，在「隐私与安全性 → 辅助功能」启用剪贴环。回到引导窗口，看到「快捷键已启用」后点「开始使用」。系统询问剪贴板读取权限时，请允许读取；在支持的系统中，可以将此应用的剪贴板读取行为设为「始终允许」。
 3. 短按 ⌘C 分别复制几段不同的内容，然后将光标放在粘贴位置。
 4. 按住 ⌘V 约 0.4 秒，列表默认选中最新一条。保持 V 不松，松开 ⌘ 后，每点一次 ⌘ 就向下移动一项。在末项再点一次会回到第一项。
