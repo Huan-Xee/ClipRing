@@ -216,9 +216,23 @@ internal static class Program
         Check(Clipboard.GetImage()?.PixelWidth == 2 && ((MemoryStream)Clipboard.GetData("PNG")!).ToArray().SequenceEqual(png),
             "old image restored to live clipboard as bitmap and transparent PNG");
         var editor = new System.Windows.Controls.RichTextBox();
+        var window = new Window { Content = editor, Width = 300, Height = 150, Title = "ClipRing image paste test" };
+        window.Show();
+        editor.Focus();
+        editor.UpdateLayout();
         editor.Paste();
-        var pasted = editor.Document.Blocks.OfType<System.Windows.Documents.Paragraph>().SelectMany(p => p.Inlines)
-            .OfType<System.Windows.Documents.InlineUIContainer>().Any(i => i.Child is System.Windows.Controls.Image);
-        Check(pasted, "rich text editor pastes restored image");
+        // WPF may nest the image inside a span or place it directly in a paragraph.
+        for (var pos = editor.Document.ContentStart; pos != null;
+            pos = pos.GetNextContextPosition(System.Windows.Documents.LogicalDirection.Forward))
+        {
+            if (pos.GetAdjacentElement(System.Windows.Documents.LogicalDirection.Forward) is
+                System.Windows.Controls.Image { Source: BitmapSource bitmap })
+            {
+                Check(bitmap.PixelWidth == 2 && bitmap.PixelHeight == 1, "rich text editor pastes restored image");
+                window.Close();
+                return;
+            }
+        }
+        throw new InvalidOperationException("Image absent from editor. Document: " + System.Windows.Markup.XamlWriter.Save(editor.Document));
     }
 }
