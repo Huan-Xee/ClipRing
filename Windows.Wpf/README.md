@@ -1,6 +1,6 @@
 # 剪贴环 Windows WPF 开发版
 
-这个版本把文本历史面板迁移到 C# 和 WPF。启动后从剪贴板读取纯文本，最多保留 40 条，退出后清空。图片、文件、搜索、OCR 和历史持久化仍在 [Go 版](../Windows/README.md) 中提供。
+这个版本用 C# 和 WPF 实现文本历史面板及全文搜索。启动后从剪贴板读取纯文本，最多保留 40 条，退出后清空。图片、文件、OCR 和历史持久化仍在 [Go 版](../Windows/README.md) 中提供。
 
 ## 本地开发
 
@@ -13,6 +13,8 @@ dotnet run --project Windows.Wpf
 两个 Windows 版本共用单实例标识。试用前，请从托盘退出正在运行的剪贴环。复制两段不同的文字，在记事本中长按 Ctrl+V 约 0.4 秒，保持 V 按下，松开再点按 Ctrl 切换记录，最后松开 V 粘贴。按 Esc 可取消，短按 Ctrl+V 粘贴当前剪贴板内容。
 
 面板布局、行模板和选中颜色位于 [HistoryWindow.xaml](HistoryWindow.xaml)。[Gesture.cs](Gesture.cs) 处理按键状态，[Controller.cs](Controller.cs) 连接系统消息、面板和粘贴操作。
+
+要搜索历史，请在面板打开时保持 V 按下，点一下 F，再松开 V。输入关键词后，用 ↑ / ↓ 选择匹配记录，按 Enter 粘贴到原窗口，按 Esc 取消。搜索匹配整段文字，忽略英文大小写，支持用空格分隔多个关键词。
 
 ## 验证与构建
 

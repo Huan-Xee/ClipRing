@@ -3,6 +3,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Input;
 using ClipRing.Wpf;
 
 internal static class Program
@@ -39,6 +40,14 @@ internal static class Program
         Check(keys.Key('V', false, true, false, true) == (GestureAction.None, true), "cancelled release suppressed");
         Check(keys.Key(27, false, true, false, true) == (GestureAction.None, true), "Escape release suppressed");
 
+        keys.Key('V', true, true, false, true);
+        keys.Open();
+        Check(keys.Key('F', true, false, false, true) == (GestureAction.Search, true), "F enters search");
+        Check(keys.Key('V', false, false, false, true) == (GestureAction.None, true), "V release does not paste after F");
+        Check(keys.Key('F', true, false, false, false) == (GestureAction.None, true), "held F does not type into search");
+        Check(keys.Key('F', false, false, false, false) == (GestureAction.None, true), "intercepted F release swallowed");
+        Check(keys.Key('F', true, false, false, false) == (GestureAction.None, false), "ordinary F can be typed");
+
         var history = new ClipboardHistory();
         for (int i = 0; i < 42; i++) history.Remember("记录 " + i);
         history.Remember("记录 5");
@@ -55,8 +64,52 @@ internal static class Program
         Check(panel.Selection?.Text == "记录 5", "selection wraps");
         panel.Hide();
         Check(!panel.IsVisible && !Native.Paste(IntPtr.Zero), "dismissal and invalid target guard");
+        TestSearch(panel);
         panel.Close();
         app.Shutdown();
+    }
+
+    private static void TestSearch(HistoryWindow panel)
+    {
+        var target = new Window { Title = "ClipRing search test", Width = 160, Height = 80 };
+        target.Show();
+        target.Activate();
+        var targetHandle = new WindowInteropHelper(target).Handle;
+        Clip[] entries = [new("First 中文"), new(new string('x', 190) + " 中文 FIRST"), new("Second")];
+        panel.Open(entries);
+        Check(panel.BeginSearch(targetHandle) && panel.Query.IsKeyboardFocused, "search takes keyboard focus");
+        panel.Query.Text = "中文 first";
+        Check(panel.Rows.Items.Count == 2 && panel.Selection == entries[0], "full text matches all terms regardless of case");
+        void Press(Key key)
+        {
+            var e = new KeyEventArgs(Keyboard.PrimaryDevice, HwndSource.FromHwnd(panel.Handle), 0, key)
+                { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+            panel.Query.RaiseEvent(e);
+            Check(e.Handled, $"{key} handled in search box");
+        }
+        Press(Key.Down);
+        Check(panel.Selection == entries[1], "arrow selects filtered record beyond preview");
+        Clip? committed = null;
+        int completions = 0;
+        panel.SearchFinished += Finish;
+        void Finish(Clip? clip)
+        {
+            committed = clip;
+            completions++;
+            Check(Native.TransferFocus(panel.Handle, targetHandle), "original target regains focus");
+            panel.Dismiss();
+        }
+        Press(Key.Enter);
+        Check(committed == entries[1] && !panel.IsVisible, "Enter submits selected full text");
+        panel.Open(entries);
+        Check(panel.BeginSearch(targetHandle) && panel.Query.Text == "" && panel.Rows.Items.Count == 3, "new search starts unfiltered");
+        panel.Query.Text = "unmatched";
+        Press(Key.Enter);
+        Check(panel.IsVisible && completions == 1 && panel.Selection == null, "empty results cannot submit");
+        Press(Key.Escape);
+        Check(!panel.IsVisible && committed == null && completions == 2, "Escape dismisses without submission");
+        panel.SearchFinished -= Finish;
+        target.Close();
     }
 
     [DllImport("user32", CharSet = CharSet.Unicode, SetLastError = true)]

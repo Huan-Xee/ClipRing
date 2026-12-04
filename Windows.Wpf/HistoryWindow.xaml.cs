@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 
 namespace ClipRing.Wpf;
@@ -13,6 +16,10 @@ internal sealed record Clip(string Text)
 public partial class HistoryWindow : Window
 {
     internal readonly IntPtr Handle;
+    private IReadOnlyList<Clip> entries = Array.Empty<Clip>();
+    private readonly string historyHint;
+    internal bool Searching { get; private set; }
+    internal event Action<Clip?>? SearchFinished;
 
     public HistoryWindow()
     {
@@ -20,18 +27,27 @@ public partial class HistoryWindow : Window
         Handle = new WindowInteropHelper(this).EnsureHandle();
         var source = HwndSource.FromHwnd(Handle);
         source.AddHook(PreventActivation);
-        Native.MakePassive(Handle);
+        Native.SetPassive(Handle, true);
+        historyHint = Hint.Text;
+        Deactivated += (_, _) => { if (Searching) Dismiss(); };
     }
 
-    private static IntPtr PreventActivation(IntPtr hwnd, int message, IntPtr w, IntPtr l, ref bool handled)
+    private IntPtr PreventActivation(IntPtr hwnd, int message, IntPtr w, IntPtr l, ref bool handled)
     {
-        if (message != 0x21) return IntPtr.Zero; // WM_MOUSEACTIVATE
+        if (Searching && message == 0x112 && (w.ToInt64() & 0xFFF0) == 0xF060) // SC_CLOSE
+        {
+            handled = true;
+            SearchFinished?.Invoke(null);
+            return IntPtr.Zero;
+        }
+        if (message != 0x21 || Searching) return IntPtr.Zero; // WM_MOUSEACTIVATE
         handled = true;
         return 3; // MA_NOACTIVATE
     }
 
     internal void Open(IReadOnlyList<Clip> items)
     {
+        entries = items;
         Rows.ItemsSource = items;
         Rows.SelectedIndex = 0;
         Rows.ScrollIntoView(items[0]);
@@ -41,11 +57,78 @@ public partial class HistoryWindow : Window
         Opacity = 0;
         Show();
         UpdateLayout();
-        Native.GetWindowRect(Handle, out var rect);
-        int x = Math.Clamp(cursor.X + 10, area.Left, Math.Max(area.Left, area.Right - (rect.Right - rect.Left)));
-        int y = Math.Clamp(cursor.Y + 12, area.Top, Math.Max(area.Top, area.Bottom - (rect.Bottom - rect.Top)));
-        Native.Place(Handle, x, y);
+        FitToWorkArea(cursor.X + 10, cursor.Y + 12, area);
         Opacity = 1;
+    }
+
+    private void FitToWorkArea(int left, int top, System.Drawing.Rectangle area)
+    {
+        Native.GetWindowRect(Handle, out var rect);
+        int x = Math.Clamp(left, area.Left, Math.Max(area.Left, area.Right - (rect.Right - rect.Left)));
+        int y = Math.Clamp(top, area.Top, Math.Max(area.Top, area.Bottom - (rect.Bottom - rect.Top)));
+        Native.Place(Handle, x, y);
+    }
+
+    internal bool BeginSearch(IntPtr target)
+    {
+        Searching = true;
+        Native.SetPassive(Handle, false);
+        Query.Visibility = Visibility.Visible;
+        Hint.Text = "↑ ↓ 选择   ·   Enter 粘贴   ·   Esc 取消";
+        Query.Clear();
+        Rows.SelectedIndex = 0;
+        Rows.ScrollIntoView(Rows.SelectedItem);
+        UpdateLayout();
+        Native.GetWindowRect(Handle, out var rect);
+        FitToWorkArea(rect.Left, rect.Top, System.Windows.Forms.Screen.FromHandle(Handle).WorkingArea);
+        if (Native.TransferFocus(target, Handle) && Query.Focus()) return true;
+        Dismiss();
+        return false;
+    }
+
+    internal void Dismiss()
+    {
+        Searching = false;
+        Hide();
+        Native.SetPassive(Handle, true);
+        Query.Visibility = EmptyResults.Visibility = Visibility.Collapsed;
+        Hint.Text = historyHint;
+    }
+
+    private void QueryChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!Searching) return;
+        var terms = Query.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var matches = entries.Where(item => terms.All(term =>
+            item.Text.Contains(term, StringComparison.OrdinalIgnoreCase))).ToArray();
+        Rows.ItemsSource = matches;
+        Rows.SelectedIndex = matches.Length == 0 ? -1 : 0;
+        if (matches.Length > 0) Rows.ScrollIntoView(matches[0]);
+        EmptyResults.Visibility = matches.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void SearchKey(object sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Up:
+            case Key.Down:
+                if (Rows.Items.Count > 0)
+                {
+                    int delta = e.Key == Key.Up ? -1 : 1;
+                    Rows.SelectedIndex = Math.Clamp(Rows.SelectedIndex + delta, 0, Rows.Items.Count - 1);
+                    Rows.ScrollIntoView(Rows.SelectedItem);
+                }
+                break;
+            case Key.Enter:
+                if (Selection != null) SearchFinished?.Invoke(Selection);
+                break;
+            case Key.Escape:
+                SearchFinished?.Invoke(null);
+                break;
+            default: return;
+        }
+        e.Handled = true;
     }
 
     internal Clip? Selection => Rows.SelectedItem as Clip;

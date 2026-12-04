@@ -25,13 +25,16 @@
   <Border Background="#FAFCFB" BorderBrush="#ABBFB7" BorderThickness="1" CornerRadius="12" Padding="12">
     <StackPanel>
       <TextBlock Text="剪贴历史" FontSize="16" FontWeight="SemiBold" Foreground="#16382F" Margin="9,3,0,8"/>
+      <TextBox x:Name="Query" Visibility="Collapsed" AutomationProperties.Name="搜索剪贴历史"
+          Margin="4,0,4,6" Padding="6,4" FontSize="14" TextChanged="QueryChanged" PreviewKeyDown="SearchKey"/>
+      <TextBlock x:Name="EmptyResults" Text="没有匹配的记录" Visibility="Collapsed" Margin="9,8"/>
       <ListBox x:Name="Rows" Background="Transparent" BorderThickness="0" Focusable="False"
           IsHitTestVisible="False" MaxHeight="274" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
         <ListBox.ItemTemplate><DataTemplate>
           <TextBlock Text="{Binding Preview}" TextTrimming="CharacterEllipsis" Foreground="#182D26" FontSize="14"/>
         </DataTemplate></ListBox.ItemTemplate>
       </ListBox>
-      <TextBlock Text="点按 Ctrl 切换   ·   松开 V 粘贴   ·   Esc 取消" Foreground="#4F655C"
+      <TextBlock x:Name="Hint" Text="Ctrl 切换   ·   F 搜索   ·   松开 V 粘贴   ·   Esc 取消" Foreground="#4F655C"
           FontSize="12" Margin="9,10,0,2"/>
     </StackPanel>
   </Border>

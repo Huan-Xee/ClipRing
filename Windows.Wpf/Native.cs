@@ -22,8 +22,29 @@ internal static class Native
     [StructLayout(LayoutKind.Sequential)] internal struct Rect { public int Left, Top, Right, Bottom; }
     [DllImport("user32")] internal static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
 
-    internal static void MakePassive(IntPtr hwnd) =>
-        SetWindowLongW(hwnd, -20, GetWindowLongW(hwnd, -20) | 0x08000080); // NOACTIVATE | TOOLWINDOW
+    internal static void SetPassive(IntPtr hwnd, bool passive)
+    {
+        int style = GetWindowLongW(hwnd, -20) | 0x80; // TOOLWINDOW
+        SetWindowLongW(hwnd, -20, passive ? style | 0x08000000 : style & ~0x08000000);
+    }
+
+    [DllImport("user32")] private static extern bool SetForegroundWindow(IntPtr hwnd);
+    [DllImport("user32")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, IntPtr process);
+    [DllImport("kernel32")] private static extern uint GetCurrentThreadId();
+    [DllImport("user32")] private static extern bool AttachThreadInput(uint from, uint to, bool attach);
+
+    internal static bool TransferFocus(IntPtr from, IntPtr to)
+    {
+        if (from == IntPtr.Zero || to == IntPtr.Zero || GetForegroundWindow() != from) return false;
+        uint thread = GetCurrentThreadId();
+        uint other = GetWindowThreadProcessId(from, IntPtr.Zero);
+        bool attached = thread != other && other != 0 && AttachThreadInput(thread, other, true);
+        try
+        {
+            return GetForegroundWindow() == from && SetForegroundWindow(to) && GetForegroundWindow() == to;
+        }
+        finally { if (attached) AttachThreadInput(thread, other, false); }
+    }
     internal static void Place(IntPtr hwnd, int x, int y) =>
         SetWindowPos(hwnd, -1, x, y, 0, 0, 0x11); // TOPMOST, NOSIZE | NOACTIVATE
 

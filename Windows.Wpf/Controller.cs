@@ -37,6 +37,7 @@ internal sealed class Controller : IDisposable
         }
         hold.Tick += HoldTick;
         retry.Tick += (_, _) => Capture();
+        panel.SearchFinished += FinishSearch;
         Capture();
     }
 
@@ -62,7 +63,7 @@ internal sealed class Controller : IDisposable
         int flags = Marshal.ReadInt32(data, 8);
         if ((flags & 0x10) != 0) return Native.CallNextHookEx(hook, code, message, data);
         int key = Marshal.ReadInt32(data);
-        if (gesture.State == Phase.Idle && key is not ('V' or 0x11 or 0xA2 or 0xA3 or 0x1B))
+        if (gesture.State == Phase.Idle && key is not ('V' or 'F' or 0x11 or 0xA2 or 0xA3 or 0x1B))
             return Native.CallNextHookEx(hook, code, message, data);
         bool down = message.ToInt32() is 0x100 or 0x104;
         var front = Native.GetForegroundWindow();
@@ -125,19 +126,42 @@ internal sealed class Controller : IDisposable
             if (panel.IsVisible) panel.Advance();
             return;
         }
+        if (action == GestureAction.Search)
+        {
+            if (panel.IsVisible && !panel.BeginSearch(destination)) PasteFailed?.Invoke();
+            return;
+        }
         if (action == GestureAction.Commit)
         {
             var selection = panel.Selection;
             panel.Hide();
-            if (selection == null || Native.Modified) return;
-            try { Clipboard.SetDataObject(selection.Text, true); }
-            catch (ExternalException) { PasteFailed?.Invoke(); return; }
+            if (selection != null) PasteSelection(destination, selection);
+            return;
         }
+        if (!Native.Paste(destination)) PasteFailed?.Invoke();
+    }
+
+    private void FinishSearch(Clip? selection)
+    {
+        var destination = target;
+        bool restored = Native.TransferFocus(panel.Handle, destination);
+        panel.Dismiss();
+        if (selection == null) return;
+        if (restored) PasteSelection(destination, selection);
+        else PasteFailed?.Invoke();
+    }
+
+    private void PasteSelection(IntPtr destination, Clip selection)
+    {
+        if (Native.GetForegroundWindow() != destination || Native.Modified) return;
+        try { Clipboard.SetDataObject(selection.Text, true); }
+        catch (ExternalException) { PasteFailed?.Invoke(); return; }
         if (!Native.Paste(destination)) PasteFailed?.Invoke();
     }
 
     public void Dispose()
     {
+        panel.SearchFinished -= FinishSearch;
         hold.Stop();
         retry.Stop();
         Native.UnhookWindowsHookEx(hook);

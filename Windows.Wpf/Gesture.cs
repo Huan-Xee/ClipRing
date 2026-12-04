@@ -1,6 +1,6 @@
 namespace ClipRing.Wpf;
 
-internal enum GestureAction { None, Arm, Paste, Advance, Commit, Cancel }
+internal enum GestureAction { None, Arm, Paste, Advance, Search, Commit, Cancel }
 internal enum Phase { Idle, Waiting, Choosing, UntilRelease }
 
 internal sealed class Gesture
@@ -8,7 +8,7 @@ internal sealed class Gesture
     internal Phase State { get; private set; }
     private bool ordinaryV;
     private bool controlHeld;
-    private bool swallowEscape;
+    private int interceptedKey;
 
     internal Gesture(bool vAlreadyDown = false) => ordinaryV = vAlreadyDown;
 
@@ -26,9 +26,9 @@ internal sealed class Gesture
     {
         bool controlEdge = control && !controlHeld;
         controlHeld = control;
-        if (key == 0x1B && swallowEscape)
+        if (interceptedKey != 0 && key == interceptedKey)
         {
-            swallowEscape = down;
+            if (!down) interceptedKey = 0;
             return (GestureAction.None, true);
         }
         if (key == 'V')
@@ -64,8 +64,13 @@ internal sealed class Gesture
         {
             bool pending = State == Phase.Waiting;
             Cancel();
-            swallowEscape = !pending && key == 0x1B;
-            return (pending ? GestureAction.Paste : GestureAction.Cancel, swallowEscape);
+            if (!pending && key == 'F' && !modified)
+            {
+                interceptedKey = key;
+                return (GestureAction.Search, true);
+            }
+            if (!pending && key == 0x1B) interceptedKey = key;
+            return (pending ? GestureAction.Paste : GestureAction.Cancel, interceptedKey == key);
         }
         return (GestureAction.None, false);
     }
