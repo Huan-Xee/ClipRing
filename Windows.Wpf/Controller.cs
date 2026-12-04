@@ -40,7 +40,7 @@ internal sealed class Controller : IDisposable
         hold.Tick += HoldTick;
         retry.Tick += (_, _) => Capture();
         panel.SearchFinished += FinishSearch;
-        Capture();
+        panel.Dispatcher.InvokeAsync(Capture);
     }
 
     private IntPtr Message(IntPtr hwnd, int message, IntPtr w, IntPtr l, ref bool handled)
