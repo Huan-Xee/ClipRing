@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Specialized;
 using System.IO;
 using System.Windows;
@@ -8,7 +7,7 @@ namespace ClipRing.Wpf;
 
 internal sealed record Clip(string Text, ClipImage? Image = null)
 {
-    public string Preview => Text[..Math.Min(Text.Length, 160)].Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ');
+    public string DisplayTitle => Image?.Title ?? Text;
     public BitmapSource? Thumbnail => Image?.Thumbnail;
     internal long Size => Text.Length * 2L + (Image?.Png.Length ?? 0);
 

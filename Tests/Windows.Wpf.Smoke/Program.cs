@@ -76,6 +76,7 @@ internal static class Program
         panel.Hide();
         Check(!panel.IsVisible && !Native.Paste(IntPtr.Zero), "dismissal and invalid target guard");
         TestSearch(panel);
+        SearchPreviewTests.Run(panel);
         TestImages(panel);
         TestWebP();
         TestTheme(panel);
@@ -105,13 +106,24 @@ internal static class Program
         var dark = Apply(ThemeMode.Dark);
         if (!SystemParameters.HighContrast) Check(light.R > dark.R, "panel surface switches from light to dark");
         Apply(ThemeMode.System);
+        var first = (System.Windows.Controls.ListBoxItem)panel.Rows.ItemContainerGenerator.ContainerFromIndex(0);
+        var second = (System.Windows.Controls.ListBoxItem)panel.Rows.ItemContainerGenerator.ContainerFromIndex(1);
+        FrameworkElement Marker(System.Windows.Controls.ListBoxItem item) =>
+            (FrameworkElement)item.Template.FindName("SelectionMarker", item);
+        Check(Marker(first).IsVisible && !Marker(second).IsVisible, "accent marker identifies only selected row");
+        panel.Advance();
+        Check(!Marker(first).IsVisible && Marker(second).IsVisible, "accent marker follows Ctrl selection");
         var contrast = new ResourceDictionary { Source = new Uri(
             "pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent.HC.xaml") };
         panel.Resources.MergedDictionaries.Add(contrast);
+        panel.Resources[SystemParameters.HighContrastKey] = true;
         panel.UpdateLayout();
         Check(((SolidColorBrush)panel.Surface.Background).Color == SystemColors.WindowColor &&
             ((SolidColorBrush)panel.Hint.Foreground).Color == SystemColors.WindowTextColor,
             "high contrast uses Windows window and text colors");
+        Check(((SolidColorBrush)second.Foreground).Color == SystemColors.HighlightTextColor,
+            "selection uses system high contrast text");
+        panel.Resources.Remove(SystemParameters.HighContrastKey);
         panel.Resources.MergedDictionaries.Remove(contrast);
         panel.Hide();
     }
@@ -160,11 +172,12 @@ internal static class Program
     {
         var target = new Window { Title = "ClipRing search test", Width = 160, Height = 80 };
         target.Show();
-        target.Activate();
-        var targetHandle = new WindowInteropHelper(target).Handle;
+        var targetHandle = ActivateTestTarget(target);
         Clip[] entries = [new("First 中文"), new(new string('x', 190) + " 中文 FIRST"), new("Second")];
         panel.Open(entries);
+        var browsingHints = panel.Hint.ItemsSource;
         Check(panel.BeginSearch(targetHandle) && panel.Query.IsKeyboardFocused, "search takes keyboard focus");
+        Check(panel.Hint.Items.Count == 3 && panel.Hint.ItemsSource != browsingHints, "search shows its own keyboard hints");
         panel.Query.Text = "中文 first";
         Check(panel.Rows.Items.Count == 2 && panel.Selection == entries[0], "full text matches all terms regardless of case");
         void Press(Key key)
@@ -188,6 +201,7 @@ internal static class Program
         }
         Press(Key.Enter);
         Check(committed == entries[1] && !panel.IsVisible, "Enter submits selected full text");
+        Check(panel.Hint.Items.Count == 3 && panel.Hint.ItemsSource == browsingHints, "history keyboard hints restored");
         panel.Open(entries);
         Check(panel.BeginSearch(targetHandle) && panel.Query.Text == "" && panel.Rows.Items.Count == 3, "new search starts unfiltered");
         panel.Query.Text = "unmatched";
@@ -197,6 +211,16 @@ internal static class Program
         Check(!panel.IsVisible && committed == null && completions == 2, "Escape dismisses without submission");
         panel.SearchFinished -= Finish;
         target.Close();
+    }
+
+    internal static IntPtr ActivateTestTarget(Window target)
+    {
+        var handle = new WindowInteropHelper(target).Handle;
+        target.Activate();
+        var front = Native.GetForegroundWindow();
+        if (front != handle && !Native.TransferFocus(front, handle))
+            throw new InvalidOperationException($"Test window could not acquire foreground: target={handle}, foreground={front}");
+        return handle;
     }
 
     private static byte[] SamplePng()
@@ -220,6 +244,10 @@ internal static class Program
         panel.Open(history.Snapshot());
         panel.Advance();
         Check(panel.Selection == image && image.Thumbnail?.PixelWidth == 2, "historical image selectable with thumbnail");
+        var imageRow = (FrameworkElement)panel.Rows.ItemContainerGenerator.ContainerFromIndex(1);
+        var textRow = (FrameworkElement)panel.Rows.ItemContainerGenerator.ContainerFromIndex(0);
+        Check(imageRow.ActualHeight >= 48 && imageRow.ActualHeight > textRow.ActualHeight,
+            "image rows make room for thumbnails while text rows stay compact");
         var payload = panel.Selection!.ForPaste(false);
         Check(payload.ContainsImage() && payload.GetImage().PixelWidth == 2, "bitmap format for image editors");
         Check(((MemoryStream)payload.GetData("PNG")!).ToArray().SequenceEqual(png), "transparent PNG bytes preserved");

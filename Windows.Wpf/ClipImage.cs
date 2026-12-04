@@ -8,10 +8,13 @@ using SkiaSharp;
 
 namespace ClipRing.Wpf;
 
-internal sealed record ClipImage(byte[] Png, BitmapSource Thumbnail, string? Path)
+internal sealed record ClipImage(byte[] Png, BitmapSource Thumbnail, string? Path, int PixelWidth, int PixelHeight)
 {
     internal const int MaxPixels = 16 * 1024 * 1024;
     internal const int MaxDibBytes = 4 * MaxPixels + 4096;
+
+    public string Title => Path == null ? "图片" : System.IO.Path.GetFileName(Path);
+    public string Dimensions => $"{PixelWidth} × {PixelHeight}";
 
     internal BitmapSource Decode() => Load(Png);
 
@@ -63,9 +66,9 @@ internal sealed record ClipImage(byte[] Png, BitmapSource Thumbnail, string? Pat
                 png = output.ToArray();
             }
             if (png.Length > ClipboardHistory.MaxBytes) return null;
-            string label = path == null ? "图片" : System.IO.Path.GetFileName(path);
-            var thumbnail = Load(png, w >= h ? Math.Min(80, w) : 0, h > w ? Math.Min(80, h) : 0);
-            return new Clip($"{label} · {w} × {h}", new ClipImage(png, thumbnail, path));
+            var thumbnail = Load(png, w >= h ? Math.Min(160, w) : 0, h > w ? Math.Min(160, h) : 0);
+            var image = new ClipImage(png, thumbnail, path, w, h);
+            return new Clip($"{image.Title} · {image.Dimensions}", image);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or NotSupportedException or FormatException or
             ArgumentException or InvalidOperationException or COMException or OverflowException)
