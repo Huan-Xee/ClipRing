@@ -24,15 +24,20 @@ internal static class SearchPreviewTests
             panel.UpdateLayout();
             var row = panel.Rows.ItemContainerGenerator.ContainerFromIndex(0);
             var text = FindPreview(row, source) ?? throw new InvalidOperationException("Search preview missing from active row");
-            var bold = text.Inlines.OfType<Run>().Where(r => r.FontWeight == FontWeights.Bold).Select(r => r.Text).ToArray();
+            var runs = text.Inlines.OfType<Run>().ToArray();
+            var bold = runs.Where(r => r.FontWeight == FontWeights.Bold).Select(r => r.Text).ToArray();
             Check(bold.SequenceEqual(new[] { "井径扩大", "Pressure" }), "overlapping and distant terms are bold with original case");
-            Check(text.Text.StartsWith("…") && text.Text.Contains("北京") && !text.Text.Contains("原文开头"),
-                "long search result displays the context around the matches");
+            var rendered = string.Concat(runs.Select(r => r.Text));
+            const string expected = "…北京井径扩大，y…y Pressure";
+            if (!string.Equals(rendered, expected, StringComparison.Ordinal))
+                throw new InvalidOperationException($"Unexpected visible runs: [{rendered}] (expected [{expected}])");
+            Console.WriteLine("PASS long search result displays the context around the matches");
             Check(panel.Selection == clip && panel.Selection.Text == source, "selection retains the unabridged clipboard text");
             panel.Query.Clear();
             panel.UpdateLayout();
             var reset = FindPreview(panel.Rows.ItemContainerGenerator.ContainerFromIndex(0), source)!;
-            Check(reset.Text.StartsWith("原文开头") && !reset.Inlines.OfType<Run>().Any(r => r.FontWeight == FontWeights.Bold),
+            var ordinary = reset.Inlines.OfType<Run>().Single();
+            Check(ordinary.Text.StartsWith("原文开头", StringComparison.Ordinal) && ordinary.FontWeight != FontWeights.Bold,
                 "empty query restores ordinary history preview");
         }
         finally

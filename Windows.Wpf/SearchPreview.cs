@@ -42,7 +42,8 @@ public static class SearchPreview
         if (anchors.Count == 0)
         {
             int end = SafeEnd(source, Math.Min(source.Length, MaxPreviewLength));
-            block.Text = SingleLine(source[..end]) + (end < source.Length ? "…" : "");
+            block.Inlines.Clear();
+            block.Inlines.Add(new Run(SingleLine(source[..end]) + (end < source.Length ? "…" : "")));
             return;
         }
 

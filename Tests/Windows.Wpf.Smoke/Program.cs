@@ -121,8 +121,10 @@ internal static class Program
         Check(((SolidColorBrush)panel.Surface.Background).Color == SystemColors.WindowColor &&
             ((SolidColorBrush)panel.Hint.Foreground).Color == SystemColors.WindowTextColor,
             "high contrast uses Windows window and text colors");
-        Check(((SolidColorBrush)second.Foreground).Color == SystemColors.HighlightTextColor,
-            "selection uses system high contrast text");
+        var selected = (System.Windows.Controls.ListBoxItem)panel.Rows.ItemContainerGenerator.ContainerFromIndex(panel.Rows.SelectedIndex);
+        var expected = (SolidColorBrush)selected.FindResource(SystemColors.HighlightTextBrushKey);
+        Check(selected.Tag is true && ((SolidColorBrush)selected.Foreground).Color == expected.Color,
+            $"selection uses system high contrast text (mode={selected.Tag}, actual={selected.Foreground}, expected={expected})");
         panel.Resources.Remove(SystemParameters.HighContrastKey);
         panel.Resources.MergedDictionaries.Remove(contrast);
         panel.Hide();
