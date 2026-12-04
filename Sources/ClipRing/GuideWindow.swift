@@ -1,0 +1,138 @@
+import AppKit
+
+final class GuideWindow {
+    private let window: NSWindow
+    private let action: () -> Void
+    private let message = NSTextField(wrappingLabelWithString: "")
+    private let button = NSButton()
+    private let indicator = NSImageView()
+    private var ready = false
+
+    init(requestAccess: @escaping () -> Void) {
+        action = requestAccess
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 446, height: 385),
+                          styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.title = "剪贴环"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isReleasedWhenClosed = false
+
+        let icon = NSImageView(image: NSApp.applicationIconImage)
+        icon.imageScaling = .scaleProportionallyUpOrDown
+        icon.widthAnchor.constraint(equalToConstant: 52).isActive = true
+        icon.heightAnchor.constraint(equalToConstant: 52).isActive = true
+        let title = NSTextField(labelWithString: "剪贴环")
+        title.font = .systemFont(ofSize: 24, weight: .semibold)
+        let desc = NSTextField(labelWithString: "在当前光标处，粘贴之前拷贝的内容。")
+        desc.font = .systemFont(ofSize: 12)
+        desc.textColor = .secondaryLabelColor
+        let titles = NSStackView(views: [title, desc])
+        titles.orientation = .vertical
+        titles.alignment = .leading
+        titles.spacing = 4
+        let header = NSStackView(views: [icon, titles])
+        header.spacing = 12
+
+        let steps = NSGridView(views: [
+            [key("⌘ V"), label("长按 0.4 秒，打开最近拷贝的记录。")],
+            [key("⌘"), label("按住 V，松开 ⌘ 后，每点一次 ⌘ 就下移一项。")],
+            [key("V ↑"), label("松开 V，将选中内容粘贴到原应用。")]
+        ])
+        steps.columnSpacing = 12
+        steps.rowSpacing = 10
+        steps.yPlacement = .center
+        let tip = NSTextField(wrappingLabelWithString: "松开 ⌘，保持 V 按下，点 F 搜索。松开 V 后输入，回车粘贴。\n⌘C 照常复制，短按 ⌘V 照常粘贴。按 Esc 可取消。")
+        tip.preferredMaxLayoutWidth = 386
+        tip.font = .systemFont(ofSize: 12)
+        tip.textColor = .secondaryLabelColor
+
+        let rule = NSBox()
+        rule.boxType = .separator
+        message.font = .systemFont(ofSize: 12)
+        message.textColor = .secondaryLabelColor
+        message.preferredMaxLayoutWidth = 343
+        indicator.symbolConfiguration = .init(pointSize: 16, weight: .medium)
+        indicator.widthAnchor.constraint(equalToConstant: 20).isActive = true
+        let state = NSStackView(views: [indicator, message])
+        state.alignment = .centerY
+        state.spacing = 9
+        button.bezelStyle = .rounded
+        button.controlSize = .large
+        button.keyEquivalent = "\r"
+        button.target = self
+        button.action = #selector(performAction)
+        let root = NSStackView(views: [header, steps, tip, rule, state, button])
+        root.orientation = .vertical
+        root.alignment = .leading
+        root.spacing = 14
+        root.setCustomSpacing(23, after: header)
+        root.setCustomSpacing(18, after: tip)
+        let content = NSView()
+        window.contentView = content
+        root.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(root)
+        NSLayoutConstraint.activate([
+            root.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 28),
+            root.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -28),
+            root.topAnchor.constraint(equalTo: content.topAnchor, constant: 8),
+            rule.widthAnchor.constraint(equalTo: root.widthAnchor),
+            state.widthAnchor.constraint(lessThanOrEqualTo: root.widthAnchor)
+        ])
+        window.center()
+    }
+
+    private func key(_ text: String) -> NSView {
+        let field = NSTextField(labelWithString: text)
+        field.font = .monospacedSystemFont(ofSize: 13, weight: .medium)
+        field.alignment = .center
+        let box = NSView()
+        box.wantsLayer = true
+        box.layer?.backgroundColor = NSColor.systemTeal.withAlphaComponent(0.12).cgColor
+        box.layer?.cornerRadius = 6
+        field.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(field)
+        NSLayoutConstraint.activate([
+            box.widthAnchor.constraint(equalToConstant: 48),
+            box.heightAnchor.constraint(equalToConstant: 27),
+            field.centerXAnchor.constraint(equalTo: box.centerXAnchor),
+            field.centerYAnchor.constraint(equalTo: box.centerYAnchor)
+        ])
+        return box
+    }
+
+    private func label(_ text: String) -> NSTextField {
+        let field = NSTextField(wrappingLabelWithString: text)
+        field.font = .systemFont(ofSize: 13)
+        field.preferredMaxLayoutWidth = 322
+        return field
+    }
+
+    func update(ready: Bool, trusted: Bool) {
+        self.ready = ready
+        let symbol = ready ? "checkmark.circle.fill" : "hand.raised.fill"
+        indicator.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        indicator.contentTintColor = ready ? .systemGreen : .systemOrange
+        button.title = ready ? "开始使用" : "打开辅助功能设置…"
+        if ready {
+            message.stringValue = "快捷键已启用。若系统询问是否允许读取剪贴板，请选择允许。"
+        } else if trusted {
+            message.stringValue = "已取得权限。若快捷键仍未启用，请退出并重新打开剪贴环。"
+        } else {
+            message.stringValue = "请在「隐私与安全性 → 辅助功能」中启用剪贴环，以便识别长按手势并粘贴到当前应用。"
+        }
+    }
+
+    @objc private func performAction() {
+        if ready {
+            window.orderOut(nil)
+            NSApp.deactivate()
+        } else {
+            action()
+        }
+    }
+
+    func show() {
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+}
