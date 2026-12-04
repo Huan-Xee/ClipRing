@@ -78,6 +78,7 @@ internal static class Program
         TestSearch(panel);
         TestImages(panel);
         TestTheme(panel);
+        TestAppearance(panel);
         panel.Close();
         app.Shutdown();
     }
@@ -114,6 +115,45 @@ internal static class Program
         panel.Hide();
     }
 #pragma warning restore WPF0001
+
+    private static void TestAppearance(HistoryWindow panel)
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"ClipRing-{Guid.NewGuid():N}.json");
+        var custom = new Appearance { Radius = 14, OpacityPercent = 65, Frosted = true };
+        try
+        {
+            custom.Save(path);
+            Check(Appearance.Read(path) == custom, "appearance settings survive reload");
+            File.WriteAllText(path, "{");
+            Check(Appearance.Read(path) == new Appearance(), "damaged preferences recover to defaults");
+        }
+        finally { File.Delete(path); }
+
+        panel.ApplyAppearance(custom);
+        panel.Open([new Clip("选中项"), new Clip("其他候选项")]);
+        for (int i = 0; i < 2; i++)
+        {
+            var row = (System.Windows.Controls.ListBoxItem)panel.Rows.ItemContainerGenerator.ContainerFromIndex(i);
+            var border = (System.Windows.Controls.Border)row.Template.FindName("Candidate", row);
+            Check(border.CornerRadius == new CornerRadius(14) && border.Background != null, $"rounded candidate {i}");
+        }
+        bool transparent = !SystemParameters.HighContrast && Backdrop.TransparencyEnabled();
+        Check(panel.Surface.Opacity == (transparent ? 0.65 : 1.0) && panel.Rows.Opacity == 1, "opacity affects only backdrop");
+        panel.ApplyAppearance(new());
+        Check(!panel.FrostedActive && panel.Surface.Opacity == 1, "opaque default restored");
+        panel.Hide();
+
+        var settings = new AppearanceWindow(custom, _ => throw new InvalidOperationException("Cancel changed settings"));
+        settings.Show();
+        Check(settings.Tint.Value == 65 && settings.Radius.Value == 14 && settings.Glass.IsChecked == true, "settings reflect saved choices");
+        settings.PreviewButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+        var preview = Application.Current.Windows.OfType<HistoryWindow>().Single(w => w != panel);
+        settings.Radius.Value = 6;
+        Check(preview.IsVisible && (CornerRadius)preview.Resources["CandidateRadius"] == new CornerRadius(6),
+            "slider updates open preview before saving");
+        settings.Close();
+        Check(!preview.IsVisible, "closing settings dismisses preview");
+    }
 
     private static void TestSearch(HistoryWindow panel)
     {

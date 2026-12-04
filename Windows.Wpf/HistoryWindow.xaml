@@ -4,16 +4,41 @@
     Title="剪贴环" ThemeMode="System" Width="356" SizeToContent="Height" WindowStyle="None"
     ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
     AllowsTransparency="True" Background="Transparent" FontFamily="Segoe UI, Microsoft YaHei UI">
-  <Border x:Name="Surface" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
-      BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1" CornerRadius="12" Padding="12"
+  <Grid
       TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}">
-    <StackPanel>
+    <Border x:Name="Surface" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+        BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1" CornerRadius="12"/>
+    <StackPanel Margin="13">
       <TextBlock Text="剪贴历史" FontSize="16" FontWeight="SemiBold" Margin="9,3,0,8"/>
       <TextBox x:Name="Query" Visibility="Collapsed" AutomationProperties.Name="搜索剪贴历史"
           Margin="4,0,4,6" Padding="6,4" FontSize="14" TextChanged="QueryChanged" PreviewKeyDown="SearchKey"/>
       <TextBlock x:Name="EmptyResults" Text="没有匹配的记录" Visibility="Collapsed" Margin="9,8"/>
       <ListBox x:Name="Rows" Background="Transparent" BorderThickness="0" Focusable="False"
           HorizontalContentAlignment="Stretch" IsHitTestVisible="False" MaxHeight="274" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemContainerStyle>
+          <Style TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="Template">
+              <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                  <Border x:Name="Candidate" CornerRadius="{DynamicResource CandidateRadius}" Margin="1,2"
+                      Padding="10,7" BorderThickness="1" Background="{TemplateBinding Background}"
+                      BorderBrush="{TemplateBinding BorderBrush}">
+                    <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
+                  </Border>
+                </ControlTemplate>
+              </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
+              </Trigger>
+            </Style.Triggers>
+          </Style>
+        </ListBox.ItemContainerStyle>
         <ListBox.ItemTemplate><DataTemplate>
           <DockPanel>
             <Image Source="{Binding Thumbnail}" Width="46" Height="32" Margin="0,0,8,0" Stretch="Uniform">
@@ -28,5 +53,5 @@
       <TextBlock x:Name="Hint" Text="Ctrl 切换   ·   F 搜索   ·   松开 V 粘贴   ·   Esc 取消" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
           FontSize="12" Margin="9,10,0,2"/>
     </StackPanel>
-  </Border>
+  </Grid>
 </Window>

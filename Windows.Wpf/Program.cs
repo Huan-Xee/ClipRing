@@ -23,8 +23,24 @@ internal static class Program
         try
         {
             var panel = new HistoryWindow();
+            var appearance = Appearance.Read(Appearance.FilePath);
+            panel.ApplyAppearance(appearance);
             using var controller = new Controller(panel);
             using var menu = new Forms.ContextMenuStrip();
+            AppearanceWindow? settings = null;
+            menu.Items.Add("外观设置…", null, (_, _) =>
+            {
+                if (settings == null)
+                {
+                    settings = new AppearanceWindow(appearance, value => {
+                        appearance = value;
+                        panel.ApplyAppearance(value);
+                    });
+                    settings.Closed += (_, _) => settings = null;
+                    settings.Show();
+                }
+                settings?.Activate();
+            });
             menu.Items.Add("退出剪贴环", null, (_, _) => app.Shutdown());
             using var icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
             using var tray = new Forms.NotifyIcon { Icon = icon ?? SystemIcons.Application,

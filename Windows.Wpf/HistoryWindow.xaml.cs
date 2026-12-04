@@ -11,6 +11,8 @@ namespace ClipRing.Wpf;
 public partial class HistoryWindow : Window
 {
     internal readonly IntPtr Handle;
+    private Appearance appearance = new();
+    internal bool FrostedActive { get; private set; }
     private IReadOnlyList<Clip> entries = Array.Empty<Clip>();
     private readonly string historyHint;
     internal bool Searching { get; private set; }
@@ -23,12 +25,25 @@ public partial class HistoryWindow : Window
         var source = HwndSource.FromHwnd(Handle);
         source.AddHook(PreventActivation);
         Native.SetPassive(Handle, true);
+        ApplyAppearance(appearance);
         historyHint = Hint.Text;
         Deactivated += (_, _) => { if (Searching) Dismiss(); };
     }
 
+    internal void ApplyAppearance(Appearance value)
+    {
+        appearance = value.Normalize();
+        Resources["CandidateRadius"] = new CornerRadius(appearance.Radius);
+        bool transparent = !SystemParameters.HighContrast && Backdrop.TransparencyEnabled();
+        bool frost = transparent && appearance.Frosted;
+        if (frost || FrostedActive) FrostedActive = Backdrop.Apply(Handle, frost) && frost;
+        Surface.Opacity = transparent ? appearance.OpacityPercent / 100.0 : 1;
+    }
+
     private IntPtr PreventActivation(IntPtr hwnd, int message, IntPtr w, IntPtr l, ref bool handled)
     {
+        if (message is 0x001A or 0x031A or 0x031E && IsVisible) // settings, theme or DWM changes
+            Dispatcher.InvokeAsync(() => { if (IsVisible) ApplyAppearance(appearance); });
         if (Searching && message == 0x112 && (w.ToInt64() & 0xFFF0) == 0xF060) // SC_CLOSE
         {
             handled = true;
@@ -40,17 +55,18 @@ public partial class HistoryWindow : Window
         return 3; // MA_NOACTIVATE
     }
 
-    internal void Open(IReadOnlyList<Clip> items)
+    internal void Open(IReadOnlyList<Clip> items, System.Drawing.Point? anchor = null)
     {
         entries = items;
         Rows.ItemsSource = items;
         Rows.SelectedIndex = 0;
         Rows.ScrollIntoView(items[0]);
-        var cursor = System.Windows.Forms.Cursor.Position;
+        var cursor = anchor ?? System.Windows.Forms.Cursor.Position;
         var area = System.Windows.Forms.Screen.FromPoint(cursor).WorkingArea;
         Native.Place(Handle, cursor.X, cursor.Y);
         Opacity = 0;
         Show();
+        ApplyAppearance(appearance);
         UpdateLayout();
         FitToWorkArea(cursor.X + 10, cursor.Y + 12, area);
         Opacity = 1;
