@@ -4,14 +4,14 @@
 
 ## 下载与安装
 
-当前源码构建的应用名为 PasteBack。下表中的 Windows 1.0.0 安装包以旧名「剪贴环」（ClipRing）发布。在「设置 → 系统 → 关于 → 系统类型」确认系统架构，然后下载对应的安装包。[Windows v1.0.0 发布页](https://github.com/Huan-Xee/PasteBack/releases/tag/windows-v1.0.0)
+在「设置 → 系统 → 关于 → 系统类型」确认系统架构，然后下载对应的安装包。[Windows v1.0.1 发布页](https://github.com/Huan-Xee/PasteBack/releases/tag/windows-v1.0.1)
 
 | Windows 系统 | 安装包 |
 | --- | --- |
-| Windows 11 或 Windows 10，Intel / AMD 64 位 | [ClipRing-Setup-x64.exe](https://github.com/Huan-Xee/PasteBack/releases/download/windows-v1.0.0/ClipRing-Setup-x64.exe) |
-| Windows 10，32 位 | [ClipRing-Setup-x86.exe](https://github.com/Huan-Xee/PasteBack/releases/download/windows-v1.0.0/ClipRing-Setup-x86.exe) |
+| Windows 11 或 Windows 10，Intel / AMD 64 位 | [PasteBack-Setup-x64.exe](https://github.com/Huan-Xee/PasteBack/releases/download/windows-v1.0.1/PasteBack-Setup-x64.exe) |
+| Windows 10，32 位 | [PasteBack-Setup-x86.exe](https://github.com/Huan-Xee/PasteBack/releases/download/windows-v1.0.1/PasteBack-Setup-x86.exe) |
 
-双击安装包，完成后从开始菜单启动应用。1.0.0 版的快捷方式名为「剪贴环」，从当前源码构建的版本名为 PasteBack。应用在当前用户的系统托盘运行，无需管理员权限。全新安装 PasteBack 时，默认目录为 `%LOCALAPPDATA%\Programs\PasteBack`。升级已有安装时会沿用原目录。卸载入口在 Windows「设置 → 应用」中。
+双击安装包，完成后从开始菜单启动 PasteBack。应用在当前用户的系统托盘运行，无需管理员权限。全新安装 PasteBack 时，默认目录为 `%LOCALAPPDATA%\Programs\PasteBack`。从旧版「剪贴环」升级时，先从系统托盘退出旧版，再运行安装包。新版沿用原安装目录和本机历史记录。卸载入口在 Windows「设置 → 应用」中。
 
 ## 选择与搜索
 
@@ -33,7 +33,7 @@ PasteBack 保留最近 40 条记录，单条内容上限为 8 MiB，总量上限
 准备 Python 3.9 或更高版本、与 [go.mod](go.mod) 匹配的 Go 工具链，以及 NSIS 3。以下命令从仓库根目录执行，可在 Windows、macOS 或 Linux 上交叉构建。首次构建需要下载锁定版本的 Go 依赖和 Windows 资源工具。
 
 ```sh
-python Windows/build.py --arch all --version 1.0.0
+python Windows/build.py --arch all --version 1.0.1
 ```
 
 安装包生成于 `dist/windows/PasteBack-Setup-x86.exe` 与 `dist/windows/PasteBack-Setup-x64.exe`。对应的独立程序在 `dist/windows/x86/PasteBack.exe`、`dist/windows/x64/PasteBack.exe`。只构建一个架构时，将 `all` 换成 `x86` 或 `x64`。

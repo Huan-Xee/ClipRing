@@ -49,7 +49,7 @@ def check_app(path, machine):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--arch", choices=["all", *ARCHES], default="all")
-    parser.add_argument("--version", default="1.0.0", help="Windows release version, e.g. 1.0.0")
+    parser.add_argument("--version", default="1.0.1", help="Windows release version (default: %(default)s)")
     parser.add_argument("--out", type=Path, default=WINDOWS.parent / "dist" / "windows")
     parser.add_argument("--winres", type=Path, help="Use a local go-winres v0.3.3 binary (offline builds)")
     args = parser.parse_args()

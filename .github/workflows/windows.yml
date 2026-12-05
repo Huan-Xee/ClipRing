@@ -47,8 +47,11 @@ jobs:
             choco install nsis -y --no-progress
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME -replace '^windows-v', '' } else { '1.0.0' }
-          python Windows/build.py --arch ${{ matrix.arch }} --version $version
+          $versionArgs = @()
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $versionArgs = @('--version', ($env:GITHUB_REF_NAME -replace '^windows-v', ''))
+          }
+          python Windows/build.py --arch ${{ matrix.arch }} @versionArgs
 
       - name: Exercise portable and installed applications
         shell: pwsh
@@ -170,6 +173,7 @@ jobs:
 
           - Windows 10 / 11 的 Intel 或 AMD 64 位系统请选择 **x64**。32 位 Windows 10 请选择 **x86**。
           - 双击 Setup 安装到当前账户，或解压 Portable ZIP 后运行 PasteBack.exe。
+          - 从剪贴环升级时，请先从托盘退出旧版，再运行安装包。新版沿用原安装目录和剪贴板历史，开始菜单中显示为 PasteBack。
           - SHA256SUMS.txt 提供两份安装包和两份便携 ZIP 的 SHA-256 校验值。
           EOF
 
