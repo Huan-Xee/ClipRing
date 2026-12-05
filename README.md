@@ -12,9 +12,10 @@
 
 ## 界面示例
 
-| Windows 历史列表 | macOS 搜索 |
-| --- | --- |
-| [<img src="docs/images/windows-history.png" width="420" alt="Windows WPF 历史列表中选中了河岸散步路线.png">](docs/images/windows-history.png) | [<img src="docs/images/macos-search.png" width="420" alt="macOS 搜索“周末”，找到了含有“周末散步”字样的路线图">](docs/images/macos-search.png) |
+| 界面 | 浅色 | 深色 |
+| --- | --- | --- |
+| Windows 历史列表 | [<img src="docs/images/windows-history.png" width="390" alt="Windows 历史列表（浅色），历史列表选中了河岸散步路线图">](docs/images/windows-history.png) | [<img src="docs/images/windows-history-dark.png" width="390" alt="Windows 历史列表（深色），历史列表选中了河岸散步路线图">](docs/images/windows-history-dark.png) |
+| macOS 搜索 | [<img src="docs/images/macos-search.png" width="390" alt="macOS 搜索（浅色），搜索“周末”匹配到路线图中的文字">](docs/images/macos-search.png) | [<img src="docs/images/macos-search-dark.png" width="390" alt="macOS 搜索（深色），搜索“周末”匹配到路线图中的文字">](docs/images/macos-search-dark.png) |
 
 - **选一条粘贴**　长按约 0.4 秒打开历史列表。保持 `V` 按下，点按 `Ctrl` 或 `⌘` 切换记录，松开 `V` 即可粘贴。
 - **搜索历史**　在列表中松开 `Ctrl` 或 `⌘`，按住 `V` 点一下 `F`，再松开 `V`。输入关键词，选中结果后按回车粘贴。
