@@ -74,9 +74,13 @@ jobs:
             $installed = Join-Path $env:LOCALAPPDATA 'Programs\ClipRing'
             New-Item -ItemType Directory -Force $installed | Out-Null
             Copy-Item "$build/${{ matrix.arch }}/PasteBack.exe" "$installed/ClipRing.exe"
-            $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($legacyLink)
+            # WScript's shortcut writer needs an ASCII filename on the English runner.
+            $stagedLink = Join-Path $env:RUNNER_TEMP 'legacy.lnk'
+            $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($stagedLink)
             $shortcut.TargetPath = [IO.Path]::Combine($installed, 'ClipRing.exe')
             $shortcut.Save()
+            [IO.Directory]::CreateDirectory($programs) | Out-Null
+            Move-Item -LiteralPath $stagedLink -Destination $legacyLink
             New-Item -Force $uninstallKey | Out-Null
             New-ItemProperty -Path $uninstallKey -Name InstallLocation -Value $installed | Out-Null
           }
