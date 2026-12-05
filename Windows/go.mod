@@ -1,4 +1,4 @@
-module github.com/Huan-Xee/ClipRing/windows
+module github.com/Huan-Xee/PasteBack/windows
 
 go 1.26.4
 

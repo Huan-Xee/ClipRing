@@ -4,11 +4,17 @@ cd "$(dirname "$0")/.."
 
 swift build -c release
 binary_dir="$(swift build -c release --show-bin-path)"
-app="dist/剪贴环.app"
+app="dist/PasteBack.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-install -m 755 "$binary_dir/ClipRing" "$app/Contents/MacOS/ClipRing"
+install -m 755 "$binary_dir/PasteBack" "$app/Contents/MacOS/PasteBack"
 cp Resources/Info.plist "$app/Contents/Info.plist"
-cp Resources/ClipRing.icns "$app/Contents/Resources/ClipRing.icns"
-codesign --force --sign "${CLIPRING_SIGN_IDENTITY:--}" --identifier local.clipring.app "$app"
+cp Resources/PasteBack.icns "$app/Contents/Resources/PasteBack.icns"
+for localization in en zh-Hans; do
+    mkdir -p "$app/Contents/Resources/$localization.lproj"
+    install -m 644 "Resources/$localization.lproj/InfoPlist.strings" "$app/Contents/Resources/$localization.lproj/InfoPlist.strings"
+done
+# A bundle from the transitional build can still contain the old binary and icon.
+rm -f "$app/Contents/MacOS/ClipRing" "$app/Contents/Resources/ClipRing.icns"
+codesign --force --sign "${PASTEBACK_SIGN_IDENTITY:-${CLIPRING_SIGN_IDENTITY:--}}" --identifier local.clipring.app "$app"
 codesign --verify --strict "$app"
 echo "$PWD/$app"

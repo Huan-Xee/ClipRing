@@ -63,12 +63,12 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     # Work on a private copy so build-time .syso files cannot leak into development
     # builds or collide with another architecture build in the same checkout.
-    with tempfile.TemporaryDirectory(prefix="clipring-win-") as temp:
+    with tempfile.TemporaryDirectory(prefix="pasteback-win-") as temp:
         stage = Path(temp) / "src"
         shutil.copytree(WINDOWS, stage, ignore=shutil.ignore_patterns("packaging", "__pycache__", "*.syso", "*.exe", ".git"))
         resources = Path(temp) / "resources"
         resources.mkdir()
-        for name in ["clipring.ico", "resources.json"]:
+        for name in ["pasteback.ico", "resources.json"]:
             shutil.copy2(PACKAGING / name, resources / name)
         notices = resources / "THIRD-PARTY-NOTICES.txt"
         notice_sources = [PACKAGING / notices.name, WINDOWS / "ocrdata" / "NOTICE.txt", WINDOWS / "ocrdata" / "LICENSE"]
@@ -88,21 +88,21 @@ def main():
             (out / arch).mkdir(exist_ok=True)
             # Produce the final artifacts on their destination volume for atomic replacement.
             with tempfile.TemporaryDirectory(dir=out, prefix="building-") as work:
-                binary = Path(work) / "ClipRing.exe"
-                setup = Path(work) / f"ClipRing-Setup-{arch}.exe"
+                binary = Path(work) / "PasteBack.exe"
+                setup = Path(work) / f"PasteBack-Setup-{arch}.exe"
                 subprocess.run(["go", "build", "-mod=readonly", "-trimpath", "-buildvcs=false", "-ldflags",
                                 "-s -w -H=windowsgui", "-o", str(binary), "."],
                                cwd=stage, env=dict(host_env, CGO_ENABLED="0", GOOS="windows", GOARCH=goarch), check=True)
                 check_app(binary, machine)
                 definitions = {"ARCH": arch, "APP_VERSION": args.version, "APP_BINARY": binary,
-                               "SETUP_OUTPUT": setup, "ICON_FILE": resources / "clipring.ico", "NOTICES_FILE": notices}
+                               "SETUP_OUTPUT": setup, "ICON_FILE": resources / "pasteback.ico", "NOTICES_FILE": notices}
                 prefix = "/" if os.name == "nt" else "-"
                 subprocess.run([compiler, prefix + "V2", *[f"{prefix}D{k}={v}" for k, v in definitions.items()],
                                 str(PACKAGING / "installer.nsi")], check=True)
                 shutil.copyfile(notices, out / arch / notices.name)
-                os.replace(binary, out / arch / "ClipRing.exe")
+                os.replace(binary, out / arch / "PasteBack.exe")
                 os.replace(setup, out / setup.name)
-                print(f"Built {out / arch / 'ClipRing.exe'} and {out / setup.name}", flush=True)
+                print(f"Built {out / arch / 'PasteBack.exe'} and {out / setup.name}", flush=True)
 
 
 if __name__ == "__main__":

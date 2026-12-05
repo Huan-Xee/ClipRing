@@ -1,4 +1,4 @@
-ClipRing offline OCR model
+PasteBack offline OCR model
 
 chi_sim.traineddata is distributed by the Tesseract OCR project under the
 Apache License, Version 2.0 (included in LICENSE). The model is unchanged.

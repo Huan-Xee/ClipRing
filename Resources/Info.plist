@@ -3,16 +3,16 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key><string>local.clipring.app</string>
-    <key>CFBundleDisplayName</key><string>剪贴环</string>
-    <key>CFBundleName</key><string>剪贴环</string>
-    <key>CFBundleExecutable</key><string>ClipRing</string>
-    <key>CFBundleIconFile</key><string>ClipRing</string>
+    <key>CFBundleDisplayName</key><string>PasteBack</string>
+    <key>CFBundleName</key><string>PasteBack</string>
+    <key>CFBundleExecutable</key><string>PasteBack</string>
+    <key>CFBundleIconFile</key><string>PasteBack</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleVersion</key><string>12</string>
-    <key>CFBundleShortVersionString</key><string>1.8.0</string>
-    <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+    <key>CFBundleVersion</key><string>14</string>
+    <key>CFBundleShortVersionString</key><string>1.9.1</string>
+    <key>CFBundleDevelopmentRegion</key><string>zh-Hans</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>
-    <key>NSHumanReadableCopyright</key><string>剪贴环</string>
+    <key>NSHumanReadableCopyright</key><string>PasteBack</string>
 </dict>
 </plist>

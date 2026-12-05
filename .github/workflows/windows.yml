@@ -64,25 +64,44 @@ jobs:
             if ($process.ExitCode -ne 0) { throw "$File exited with $($process.ExitCode)" }
           }
           $build = (Resolve-Path dist/windows).Path
-          $installed = Join-Path $env:LOCALAPPDATA 'Programs/ClipRing'
-          $link = Join-Path ([Environment]::GetFolderPath('Programs')) '剪贴环.lnk'
-          Invoke-Checked "$build/${{ matrix.arch }}/ClipRing.exe" '--self-test'
-          Invoke-Checked "$build/ClipRing-Setup-${{ matrix.arch }}.exe" '/S'
+          $installed = Join-Path $env:LOCALAPPDATA 'Programs\PasteBack'
+          $programs = [Environment]::GetFolderPath('Programs')
+          $link = Join-Path $programs 'PasteBack.lnk'
+          $legacyLink = Join-Path $programs '剪贴环.lnk'
+          $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ClipRing'
+          # Cover both fresh installs and upgrades from the original per-user installer.
+          if ('${{ matrix.os }}' -eq 'windows-2025') {
+            $installed = Join-Path $env:LOCALAPPDATA 'Programs\ClipRing'
+            New-Item -ItemType Directory -Force $installed | Out-Null
+            Copy-Item "$build/${{ matrix.arch }}/PasteBack.exe" "$installed/ClipRing.exe"
+            $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($legacyLink)
+            $shortcut.TargetPath = [IO.Path]::Combine($installed, 'ClipRing.exe')
+            $shortcut.Save()
+            New-Item -Force $uninstallKey | Out-Null
+            New-ItemProperty -Path $uninstallKey -Name InstallLocation -Value $installed | Out-Null
+          }
+          Invoke-Checked "$build/${{ matrix.arch }}/PasteBack.exe" '--self-test'
+          Invoke-Checked "$build/PasteBack-Setup-${{ matrix.arch }}.exe" '/S'
           if (-not (Test-Path $link)) { throw 'Start menu shortcut was not installed' }
-          $sourceHash = (Get-FileHash "$build/${{ matrix.arch }}/ClipRing.exe").Hash
-          if ((Get-FileHash "$installed/ClipRing.exe").Hash -ne $sourceHash) { throw 'Installed binary differs' }
-          Invoke-Checked "$installed/ClipRing.exe" '--self-test'
+          $target = (New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath
+          if ($target -ne [IO.Path]::Combine($installed, 'PasteBack.exe')) { throw 'Incorrect shortcut target' }
+          if ((Test-Path $legacyLink) -or (Test-Path "$installed/ClipRing.exe")) { throw 'Legacy files remain' }
+          $entry = Get-ItemProperty $uninstallKey
+          if ($entry.DisplayName -ne 'PasteBack' -or $entry.InstallLocation -ne $installed) { throw 'Incorrect installed app entry' }
+          $sourceHash = (Get-FileHash "$build/${{ matrix.arch }}/PasteBack.exe").Hash
+          if ((Get-FileHash "$installed/PasteBack.exe").Hash -ne $sourceHash) { throw 'Installed binary differs' }
+          Invoke-Checked "$installed/PasteBack.exe" '--self-test'
           Invoke-Checked "$installed/Uninstall.exe" '/S'
-          for ($i = 0; $i -lt 40 -and (Test-Path "$installed/ClipRing.exe"); $i++) { Start-Sleep -Milliseconds 250 }
-          if ((Test-Path "$installed/ClipRing.exe") -or (Test-Path $link)) { throw 'Uninstall did not clean up' }
+          for ($i = 0; $i -lt 40 -and (Test-Path $installed); $i++) { Start-Sleep -Milliseconds 250 }
+          if ((Test-Path $installed) -or (Test-Path $link) -or (Test-Path $uninstallKey)) { throw 'Uninstall did not clean up' }
 
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'windows-2022'
         with:
-          name: ClipRing-Windows-${{ matrix.arch }}
+          name: PasteBack-Windows-${{ matrix.arch }}
           path: |
             dist/windows/${{ matrix.arch }}/
-            dist/windows/ClipRing-Setup-${{ matrix.arch }}.exe
+            dist/windows/PasteBack-Setup-${{ matrix.arch }}.exe
           if-no-files-found: error
           overwrite: true
 
@@ -103,7 +122,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: ClipRing-Windows-*
+          pattern: PasteBack-Windows-*
           path: incoming
           merge-multiple: false
 
@@ -120,12 +139,12 @@ jobs:
           out = Path("release-files")
           out.mkdir()
           for arch in ("x86", "x64"):
-              artifact = Path("incoming") / f"ClipRing-Windows-{arch}"
-              setup = artifact / f"ClipRing-Setup-{arch}.exe"
+              artifact = Path("incoming") / f"PasteBack-Windows-{arch}"
+              setup = artifact / f"PasteBack-Setup-{arch}.exe"
               assert setup.stat().st_size > 0
               shutil.copyfile(setup, out / setup.name)
-              with zipfile.ZipFile(out / f"ClipRing-Portable-{arch}.zip", "w") as archive:
-                  for name in ("ClipRing.exe", "THIRD-PARTY-NOTICES.txt"):
+              with zipfile.ZipFile(out / f"PasteBack-Portable-{arch}.zip", "w") as archive:
+                  for name in ("PasteBack.exe", "THIRD-PARTY-NOTICES.txt"):
                       payload = (artifact / arch / name).read_bytes()
                       assert payload
                       # Fixed timestamps keep ZIPs reproducible when retrying with the same validated artifacts.
@@ -134,19 +153,19 @@ jobs:
                       archive.writestr(member, payload, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
           PY
           cd release-files
-          sha256sum ClipRing-Setup-{x86,x64}.exe ClipRing-Portable-{x86,x64}.zip > SHA256SUMS.txt
+          sha256sum PasteBack-Setup-{x86,x64}.exe PasteBack-Portable-{x86,x64}.zip > SHA256SUMS.txt
 
       - name: Verify uploaded assets before publishing
         shell: bash
         run: |
           set -euo pipefail
           cd release-files
-          assets=(ClipRing-Setup-{x86,x64}.exe ClipRing-Portable-{x86,x64}.zip SHA256SUMS.txt)
+          assets=(PasteBack-Setup-{x86,x64}.exe PasteBack-Portable-{x86,x64}.zip SHA256SUMS.txt)
           cat > ../release-notes.md <<'EOF'
-          Windows 版剪贴环支持长按 Ctrl+V 选择历史记录，也支持按文件名和图片中的文字搜索。
+          PasteBack Windows 版支持长按 Ctrl+V 选择历史记录，也支持按文件名和图片中的文字搜索。
 
           - Windows 10 / 11 的 Intel 或 AMD 64 位系统请选择 **x64**。32 位 Windows 10 请选择 **x86**。
-          - 双击 Setup 安装到当前账户，或解压 Portable ZIP 后运行 ClipRing.exe。
+          - 双击 Setup 安装到当前账户，或解压 Portable ZIP 后运行 PasteBack.exe。
           - SHA256SUMS.txt 提供两份安装包和两份便携 ZIP 的 SHA-256 校验值。
           EOF
 
@@ -157,7 +176,7 @@ jobs:
             else error("Multiple releases exist for this tag") end')
           if [[ "$draft" == missing ]]; then
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --latest=false \
-              --title "剪贴环 Windows ${TAG#windows-v}" --notes-file ../release-notes.md
+              --title "PasteBack Windows ${TAG#windows-v}" --notes-file ../release-notes.md
             draft=true
           fi
           if [[ "$draft" == true ]]; then
@@ -174,5 +193,5 @@ jobs:
           (cd ../verified && sha256sum --check SHA256SUMS.txt)
           if [[ "$draft" == true ]]; then
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false \
-              --title "剪贴环 Windows ${TAG#windows-v}" --notes-file ../release-notes.md
+              --title "PasteBack Windows ${TAG#windows-v}" --notes-file ../release-notes.md
           fi

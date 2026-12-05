@@ -80,22 +80,23 @@ func main() {
 		}
 		return
 	}
-	if err := runClipRing(); err != nil {
+	if err := runPasteBack(); err != nil {
 		appDialog(0, err.Error(), 0x10)
 		os.Exit(1)
 	}
 }
 
 func appDialog(owner uintptr, message string, flags uintptr) uintptr {
-	answer, _, _ := appMessageBox.Call(owner, uintptr(unsafe.Pointer(pUTF(message))), uintptr(unsafe.Pointer(pUTF("剪贴环"))), flags)
+	answer, _, _ := appMessageBox.Call(owner, uintptr(unsafe.Pointer(pUTF(message))), uintptr(unsafe.Pointer(pUTF("PasteBack"))), flags)
 	return answer
 }
 
-func runClipRing() error {
+func runPasteBack() error {
 	aware := pUser.NewProc("SetProcessDpiAwarenessContext")
 	if aware.Find() == nil {
 		aware.Call(^uintptr(3)) // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
 	}
+	// Released versions share this mutex and history directory, including portable copies.
 	lock, _, lockErr := pKernel.NewProc("CreateMutexW").Call(0, 0, uintptr(unsafe.Pointer(pUTF(`Local\ClipRing.Desktop`))))
 	if lock == 0 {
 		return fmt.Errorf("无法创建单实例锁：%w", lockErr)
@@ -114,16 +115,16 @@ func runClipRing() error {
 	}
 	a := &controller{history: h, erase: make(chan struct{}, 1), capture: make(chan struct{}, 1), paste: make(chan pasteJob, 1), failures: make(chan error, 1), done: make(chan struct{})}
 	instance, _, _ := pModule.Call(0)
-	class := pWndClass{Proc: appClassProc, Instance: instance, Name: pUTF("ClipRing.Controller")}
+	class := pWndClass{Proc: appClassProc, Instance: instance, Name: pUTF("PasteBack.Controller")}
 	class.Size = uint32(unsafe.Sizeof(class))
 	if atom, _, err := pRegister.Call(uintptr(unsafe.Pointer(&class))); atom == 0 && err != syscall.Errno(1410) {
-		return fmt.Errorf("无法注册剪贴环窗口：%w", err)
+		return fmt.Errorf("无法注册 PasteBack 窗口：%w", err)
 	}
 	appController = a
 	defer func() { appController = nil }()
-	win, _, err := pCreate.Call(0x80, uintptr(unsafe.Pointer(class.Name)), uintptr(unsafe.Pointer(pUTF("剪贴环"))), 0x80000000, 0, 0, 0, 0, 0, 0, instance, 0)
+	win, _, err := pCreate.Call(0x80, uintptr(unsafe.Pointer(class.Name)), uintptr(unsafe.Pointer(pUTF("PasteBack"))), 0x80000000, 0, 0, 0, 0, 0, 0, instance, 0)
 	if win == 0 {
-		return fmt.Errorf("无法创建剪贴环窗口：%w", err)
+		return fmt.Errorf("无法创建 PasteBack 窗口：%w", err)
 	}
 	a.hwnd = win
 	defer pDestroy.Call(win)

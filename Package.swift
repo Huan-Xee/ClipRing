@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "ClipRing",
+    name: "PasteBack",
     platforms: [.macOS(.v13)],
-    products: [.executable(name: "ClipRing", targets: ["ClipRing"])],
+    products: [.executable(name: "PasteBack", targets: ["PasteBack"])],
     targets: [
-        .executableTarget(name: "ClipRing"),
-        .testTarget(name: "ClipRingTests", dependencies: ["ClipRing"])
+        .executableTarget(name: "PasteBack"),
+        .testTarget(name: "PasteBackTests", dependencies: ["PasteBack"])
     ]
 )

@@ -35,7 +35,7 @@ func stPrivateStation(body func(desktop uintptr) error) error {
 	if _, err := rand.Read(salt[:]); err != nil {
 		return err
 	}
-	name := "ClipRing-Test-" + hex.EncodeToString(salt[:])
+	name := "PasteBack-Test-" + hex.EncodeToString(salt[:])
 	stationName, _ := syscall.UTF16PtrFromString(name)
 	desktopName, _ := syscall.UTF16PtrFromString("TestDesktop")
 	getStation := hUser.NewProc("GetProcessWindowStation")
@@ -134,7 +134,7 @@ func stInspect(owner uintptr, inspect func() error) error {
 }
 
 func stScenario() error {
-	dir, err := os.MkdirTemp("", "ClipRing-selftest-*")
+	dir, err := os.MkdirTemp("", "PasteBack-selftest-*")
 	if err != nil {
 		return err
 	}
@@ -157,7 +157,7 @@ func stScenario() error {
 	send := hUser.NewProc("SendMessageW")
 
 	// Source and target are distinct actual Win32 Unicode EDIT controls.
-	const text = "剪贴环 真实粘贴 🚀"
+	const text = "PasteBack 真实粘贴 🚀"
 	w, _ := syscall.UTF16PtrFromString(text)
 	hUser.NewProc("SetWindowTextW").Call(source, uintptr(unsafe.Pointer(w)))
 	send.Call(source, 0xb1, 0, ^uintptr(0)) // EM_SETSEL, all text

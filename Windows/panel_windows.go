@@ -98,7 +98,7 @@ func newPanel(onQuery func(string), onSubmit func(Entry), onCancel func()) (*Pan
 	p := &Panel{dpi: 96, onQuery: onQuery, onSubmit: onSubmit, onCancel: onCancel}
 	instance, _, _ := pModule.Call(0)
 	cursor, _, _ := pCursor.Call(0, 32512) // IDC_ARROW
-	class := pWndClass{Proc: pWndThunk, Instance: instance, Cursor: cursor, Name: pUTF("ClipRing.ClipboardPanel")}
+	class := pWndClass{Proc: pWndThunk, Instance: instance, Cursor: cursor, Name: pUTF("PasteBack.ClipboardPanel")}
 	class.Size = uint32(unsafe.Sizeof(class))
 	if atom, _, err := pRegister.Call(uintptr(unsafe.Pointer(&class))); atom == 0 && err != syscall.Errno(1410) {
 		return nil, fmt.Errorf("register clipboard panel: %w", err)

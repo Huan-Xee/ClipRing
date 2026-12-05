@@ -1,4 +1,4 @@
-ClipRing for Windows — third-party notices
+PasteBack for Windows — third-party notices
 
 Go runtime and standard library: https://go.dev/
 gogosseract v0.0.11-0ad3421: https://github.com/Danlock/gogosseract

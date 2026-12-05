@@ -38,7 +38,7 @@ func (t *trayIcon) init(hwnd, instance uintptr) {
 	if t.data.icon == 0 {
 		t.data.icon, _, _ = icon.Call(0, 32512)
 	}
-	copy(t.data.tip[:], syscall.StringToUTF16("剪贴环 · 长按 Ctrl+V 打开历史"))
+	copy(t.data.tip[:], syscall.StringToUTF16("PasteBack · 长按 Ctrl+V 打开历史"))
 	t.show()
 }
 func (t *trayIcon) show() {
@@ -51,7 +51,7 @@ func (t *trayIcon) notice(s string) {
 	t.data.flags, t.data.infoFlags = 16, 1
 	t.data.info = [256]uint16{}
 	copy(t.data.info[:255], syscall.StringToUTF16(s))
-	copy(t.data.title[:], syscall.StringToUTF16("剪贴环"))
+	copy(t.data.title[:], syscall.StringToUTF16("PasteBack"))
 	appNotify.Call(1, uintptr(unsafe.Pointer(&t.data)))
 }
 
@@ -65,7 +65,7 @@ func (a *controller) menu() {
 	add.Call(menu, 0, 1, uintptr(unsafe.Pointer(pUTF("使用说明"))))
 	add.Call(menu, 0, 2, uintptr(unsafe.Pointer(pUTF("清空历史记录…"))))
 	add.Call(menu, 0x0800, 0, 0)
-	add.Call(menu, 0, 3, uintptr(unsafe.Pointer(pUTF("退出剪贴环"))))
+	add.Call(menu, 0, 3, uintptr(unsafe.Pointer(pUTF("退出 PasteBack"))))
 	var point pPoint
 	pCursorPos.Call(uintptr(unsafe.Pointer(&point)))
 	pForeground.Call(a.hwnd)

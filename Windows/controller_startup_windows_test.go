@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -15,6 +16,8 @@ import (
 	"unsafe"
 )
 
+const previousCopy = "升级前保存的文字"
+
 // The child runs the regular app startup, with no GUI on the user's desktop.
 // The process-private window station is essential; setting only LOCALAPPDATA
 // or creating another desktop would still expose the current user's clipboard.
@@ -22,7 +25,7 @@ func TestControllerStartupCaptureAndClose(t *testing.T) {
 	if !strings.EqualFold(os.Getenv("CI"), "true") {
 		t.Skip("dedicated Windows CI process required")
 	}
-	if os.Getenv("CLIPRING_STARTUP_TEST_PROCESS") == "1" {
+	if os.Getenv("PASTEBACK_STARTUP_TEST_PROCESS") == "1" {
 		if err := stPrivateStation(stRunController); err != nil {
 			t.Fatal(err)
 		}
@@ -32,7 +35,7 @@ func TestControllerStartupCaptureAndClose(t *testing.T) {
 	defer cancel()
 	temporary := t.TempDir()
 	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestControllerStartupCaptureAndClose$", "-test.v")
-	cmd.Env = append(os.Environ(), "CLIPRING_STARTUP_TEST_PROCESS=1", "LOCALAPPDATA="+temporary, "APPDATA="+temporary)
+	cmd.Env = append(os.Environ(), "PASTEBACK_STARTUP_TEST_PROCESS=1", "LOCALAPPDATA="+temporary, "APPDATA="+temporary)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("isolated controller subprocess: %v (%v)\n%s", err, ctx.Err(), output)
@@ -42,6 +45,13 @@ func TestControllerStartupCaptureAndClose(t *testing.T) {
 func stRunController(desktop uintptr) error {
 	startupThread, _, _ := hKernel.NewProc("GetCurrentThreadId").Call()
 	dir := filepath.Join(os.Getenv("LOCALAPPDATA"), "ClipRing", "History")
+	previous, err := loadHistory(dir)
+	if err != nil {
+		return err
+	}
+	if err := previous.add(Entry{Text: previousCopy}); err != nil {
+		return err
+	}
 	done := make(chan struct{})
 	checked := make(chan error, 1)
 	go func() {
@@ -61,10 +71,10 @@ func stRunController(desktop uintptr) error {
 		}
 		checked <- err
 	}()
-	// runClipRing returns an error on hook or clipboard-listener registration
+	// runPasteBack returns an error on hook or clipboard-listener registration
 	// failure. A successful WM_CLOSE returns only after its message loop and
 	// worker shut down.
-	err := runClipRing()
+	err = runPasteBack()
 	close(done)
 	probe := <-checked
 	if err != nil {
@@ -74,7 +84,8 @@ func stRunController(desktop uintptr) error {
 }
 
 func stCheckController(dir string, done <-chan struct{}) error {
-	class, _ := syscall.UTF16PtrFromString("ClipRing.Controller")
+	class, _ := syscall.UTF16PtrFromString("PasteBack.Controller")
+	title, _ := syscall.UTF16PtrFromString("PasteBack")
 	var hwnd uintptr
 	deadline := time.Now().Add(15 * time.Second)
 	for hwnd == 0 && time.Now().Before(deadline) {
@@ -83,7 +94,7 @@ func stCheckController(dir string, done <-chan struct{}) error {
 			return errors.New("controller exited before HWND appeared")
 		case <-time.After(30 * time.Millisecond):
 		}
-		hwnd, _, _ = hUser.NewProc("FindWindowW").Call(uintptr(unsafe.Pointer(class)), 0)
+		hwnd, _, _ = hUser.NewProc("FindWindowW").Call(uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(title)))
 	}
 	if hwnd == 0 {
 		return errors.New("controller HWND did not appear")
@@ -117,7 +128,17 @@ func stCheckController(dir string, done <-chan struct{}) error {
 			return errors.New("controller exited before persisting fixture")
 		case <-time.After(100 * time.Millisecond):
 		}
-		if _, err = os.Stat(filepath.Join(dir, "index.json")); err != nil {
+		// Wait until the listener has committed its fixture before reopening the
+		// history. Opening it earlier could prune a record still being written.
+		data, err := os.ReadFile(filepath.Join(dir, "index.json"))
+		if err != nil {
+			return err
+		}
+		var refs []hReference
+		if err := json.Unmarshal(data, &refs); err != nil {
+			return err
+		}
+		if len(refs) == 1 {
 			continue
 		}
 		h, err := loadHistory(dir)
@@ -125,7 +146,7 @@ func stCheckController(dir string, done <-chan struct{}) error {
 			return err
 		}
 		entries := h.Entries()
-		if len(entries) == 1 && entries[0].Text == fixture {
+		if len(entries) == 2 && entries[0].Text == fixture && entries[1].Text == previousCopy {
 			// The private station contains only this test process's windows.
 			ok, _, err := hUser.NewProc("PostMessageW").Call(hwnd, 0x10, 0, 0)
 			if ok == 0 {
@@ -133,7 +154,7 @@ func stCheckController(dir string, done <-chan struct{}) error {
 			}
 			return nil
 		}
-		return errors.New("persisted history did not contain only the isolated copy")
+		return errors.New("persisted history did not contain the new copy and the pre-upgrade record")
 	}
 	return errors.New("WM_CLIPBOARDUPDATE did not produce a saved record")
 }
