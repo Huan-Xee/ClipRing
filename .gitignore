@@ -1,4 +1,6 @@
 .build/
 .swiftpm/
 dist/
+**/bin/
+**/obj/
 .DS_Store

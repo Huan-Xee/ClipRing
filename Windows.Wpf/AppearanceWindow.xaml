@@ -1,0 +1,28 @@
+<Window x:Class="ClipRing.Wpf.AppearanceWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="剪贴环 · 外观设置" ThemeMode="System" Width="400" SizeToContent="Height"
+    ResizeMode="NoResize" WindowStartupLocation="CenterScreen">
+  <StackPanel Margin="24">
+    <Grid>
+      <TextBlock Text="背景不透明度"/>
+      <TextBlock HorizontalAlignment="Right" Text="{Binding Value, ElementName=Tint, StringFormat={}{0:0}%}"/>
+    </Grid>
+    <Slider x:Name="Tint" Minimum="40" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+        Margin="0,6,0,14" AutomationProperties.Name="背景不透明度" ValueChanged="Changed"/>
+    <CheckBox x:Name="Glass" Content="磨玻璃背景" Checked="GlassChanged" Unchecked="GlassChanged"/>
+    <TextBlock x:Name="Notice" TextWrapping="Wrap" FontSize="12" Margin="0,4,0,0"
+        Foreground="{DynamicResource TextFillColorSecondaryBrush}" Visibility="Collapsed"/>
+    <Grid Margin="0,18,0,0">
+      <TextBlock Text="候选项圆角"/>
+      <TextBlock HorizontalAlignment="Right" Text="{Binding Value, ElementName=Radius, StringFormat={}{0:0}}"/>
+    </Grid>
+    <Slider x:Name="Radius" Minimum="4" Maximum="16" TickFrequency="1" IsSnapToTickEnabled="True"
+        Margin="0,6,0,18" AutomationProperties.Name="候选项圆角" ValueChanged="Changed"/>
+    <DockPanel LastChildFill="False">
+      <Button x:Name="PreviewButton" Content="预览" Click="PreviewClicked" Padding="12,5"/>
+      <Button Content="保存" DockPanel.Dock="Right" IsDefault="True" Click="SaveClicked" Padding="14,5"/>
+      <Button Content="取消" DockPanel.Dock="Right" IsCancel="True" Click="CancelClicked" Margin="0,0,8,0" Padding="12,5"/>
+    </DockPanel>
+  </StackPanel>
+</Window>

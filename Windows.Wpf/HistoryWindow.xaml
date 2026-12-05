@@ -1,0 +1,119 @@
+<Window x:Class="ClipRing.Wpf.HistoryWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:ClipRing.Wpf"
+    Title="剪贴环" ThemeMode="System" Width="356" SizeToContent="Height" WindowStyle="None"
+    ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
+    AllowsTransparency="True" Background="Transparent" FontFamily="Segoe UI, Microsoft YaHei UI">
+  <Grid
+      TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+    <Border x:Name="Surface" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+        BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1" CornerRadius="12"/>
+    <StackPanel Margin="13">
+      <TextBlock Text="剪贴历史" FontSize="16" FontWeight="SemiBold" Margin="9,3,0,8"/>
+      <TextBox x:Name="Query" Visibility="Collapsed" AutomationProperties.Name="搜索剪贴历史"
+          Margin="4,0,4,6" Padding="6,4" FontSize="14" TextChanged="QueryChanged" PreviewKeyDown="SearchKey"/>
+      <TextBlock x:Name="EmptyResults" Text="没有匹配的记录" Visibility="Collapsed" Margin="9,8"/>
+      <ListBox x:Name="Rows" Background="Transparent" BorderThickness="0" Focusable="False"
+          HorizontalContentAlignment="Stretch" IsHitTestVisible="False" MaxHeight="274" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemContainerStyle>
+          <Style TargetType="ListBoxItem">
+            <!-- Keep the OS contrast flag live while the passive panel is open. -->
+            <Setter Property="Tag" Value="{DynamicResource {x:Static SystemParameters.HighContrastKey}}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorSecondaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="Template">
+              <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                  <Grid Margin="1,2" SnapsToDevicePixels="True">
+                    <Border x:Name="Candidate" CornerRadius="{DynamicResource CandidateRadius}"
+                        BorderThickness="1" Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}" Opacity="0.5"/>
+                    <Border x:Name="SelectionMarker" Width="3" Height="16" CornerRadius="1.5"
+                        HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0,0,0"
+                        Background="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Collapsed"/>
+                    <ContentPresenter Margin="13,6,10,6" HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
+                  </Grid>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsSelected" Value="True">
+                      <Setter TargetName="Candidate" Property="Opacity" Value="0.18"/>
+                      <Setter TargetName="SelectionMarker" Property="Visibility" Value="Visible"/>
+                    </Trigger>
+                    <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                      <Setter TargetName="Candidate" Property="Opacity" Value="1"/>
+                      <Setter TargetName="SelectionMarker" Property="Background"
+                          Value="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}"/>
+                    </DataTrigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+              </Trigger>
+              <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                  <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True"/>
+                  <Condition Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True"/>
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Background" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/>
+                <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/>
+              </MultiDataTrigger>
+            </Style.Triggers>
+          </Style>
+        </ListBox.ItemContainerStyle>
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <DockPanel>
+              <Border x:Name="ImageTile" Width="76" Height="48" Margin="0,0,10,0" CornerRadius="4"
+                  Background="{DynamicResource ControlAltFillColorTertiaryBrush}">
+                <Border CornerRadius="4">
+                  <Border.Background>
+                    <ImageBrush ImageSource="{Binding Thumbnail}" Stretch="Uniform"/>
+                  </Border.Background>
+                </Border>
+              </Border>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock local:SearchPreview.SourceText="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" FontSize="14"/>
+                <TextBlock x:Name="ImageDimensions" local:SearchPreview.SourceText="{Binding Image.Dimensions}" TextTrimming="CharacterEllipsis"
+                    FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+              </StackPanel>
+            </DockPanel>
+            <DataTemplate.Triggers>
+              <DataTrigger Binding="{Binding Image}" Value="{x:Null}">
+                <Setter TargetName="ImageTile" Property="Visibility" Value="Collapsed"/>
+                <Setter TargetName="ImageDimensions" Property="Visibility" Value="Collapsed"/>
+              </DataTrigger>
+              <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                <Setter TargetName="ImageDimensions" Property="Foreground"
+                    Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+              </DataTrigger>
+            </DataTemplate.Triggers>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <ItemsControl x:Name="Hint" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+          FontSize="12" Margin="8,10,0,2" Focusable="False" IsHitTestVisible="False">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <StackPanel Orientation="Horizontal" Margin="0,0,12,0">
+              <TextBlock Text="{Binding Prefix}" VerticalAlignment="Center"/>
+              <Border Background="{DynamicResource ControlFillColorDefaultBrush}" BorderBrush="{DynamicResource ControlStrokeColorSecondaryBrush}"
+                  BorderThickness="1" CornerRadius="4" Padding="4,0" Margin="2,0,3,0">
+                <TextBlock Text="{Binding Key}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="11"/>
+              </Border>
+              <TextBlock Text="{Binding Label}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </Grid>
+</Window>
