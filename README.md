@@ -12,6 +12,10 @@
 
 ## 界面示例
 
+在 macOS 上长按 `⌘V` 打开历史列表，搜索图片里的「散步」，按回车把路线图贴入文稿。
+
+![macOS 操作演示，从剪贴历史中按图片文字找回路线图并粘贴到文稿](docs/images/macos-demo.gif)
+
 | 界面 | 浅色 | 深色 |
 | --- | --- | --- |
 | Windows 历史列表 | [<img src="docs/images/windows-history.png" width="390" alt="Windows 历史列表（浅色），历史列表选中了河岸散步路线图">](docs/images/windows-history.png) | [<img src="docs/images/windows-history-dark.png" width="390" alt="Windows 历史列表（深色），历史列表选中了河岸散步路线图">](docs/images/windows-history-dark.png) |
