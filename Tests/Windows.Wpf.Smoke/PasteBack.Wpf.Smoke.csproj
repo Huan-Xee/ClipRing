@@ -6,6 +6,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Windows.Wpf/ClipRing.Wpf.csproj"/>
+    <ProjectReference Include="../../Windows.Wpf/PasteBack.csproj"/>
   </ItemGroup>
 </Project>

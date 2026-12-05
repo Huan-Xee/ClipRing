@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.Security;
 using System.Text;
 
-namespace ClipRing.Wpf;
+namespace PasteBack.Wpf;
 
 internal sealed class ClipboardHistory
 {

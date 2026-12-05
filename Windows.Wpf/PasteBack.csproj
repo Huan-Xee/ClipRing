@@ -2,19 +2,24 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>PasteBack.Wpf</RootNamespace>
+    <Product>PasteBack</Product>
+    <Version>1.1.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>../Windows/packaging/clipring.ico</ApplicationIcon>
+    <ApplicationIcon>../Windows/packaging/pasteback.ico</ApplicationIcon>
+    <IncludeNativeLibrariesForSelfExtract Condition="'$(PublishSingleFile)' == 'true'">true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="ClipRing.Wpf.Smoke" />
+    <InternalsVisibleTo Include="PasteBack.Wpf.Smoke" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.159.0" GeneratePathProperty="true" />
     <None Include="$(PkgSkiaSharp_NativeAssets_Win32)/LICENSE.txt;$(PkgSkiaSharp_NativeAssets_Win32)/THIRD-PARTY-NOTICES.txt"
-          Link="licenses/SkiaSharp/%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+          Link="licenses/SkiaSharp/%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 </Project>

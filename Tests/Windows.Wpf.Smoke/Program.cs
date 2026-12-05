@@ -7,7 +7,7 @@ using System.Windows.Interop;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using ClipRing.Wpf;
+using PasteBack.Wpf;
 
 internal static class Program
 {
@@ -133,7 +133,7 @@ internal static class Program
 
     private static void TestAppearance(HistoryWindow panel)
     {
-        string path = Path.Combine(Path.GetTempPath(), $"ClipRing-{Guid.NewGuid():N}.json");
+        string path = Path.Combine(Path.GetTempPath(), $"PasteBack-{Guid.NewGuid():N}.json");
         var custom = new Appearance { Radius = 14, OpacityPercent = 65, Frosted = true };
         try
         {
@@ -172,7 +172,7 @@ internal static class Program
 
     private static void TestSearch(HistoryWindow panel)
     {
-        var target = new Window { Title = "ClipRing search test", Width = 160, Height = 80 };
+        var target = new Window { Title = "PasteBack search test", Width = 160, Height = 80 };
         target.Show();
         var targetHandle = ActivateTestTarget(target);
         Clip[] entries = [new("First 中文"), new(new string('x', 190) + " 中文 FIRST"), new("Second")];
@@ -313,7 +313,7 @@ internal static class Program
     // This mode runs in its own process. A new desktop alone would share the live clipboard.
     private static void TestPrivateClipboard()
     {
-        var station = CreateWindowStationW("ClipRingWpfTest" + Guid.NewGuid().ToString("N"), 0, 0x37F, IntPtr.Zero);
+        var station = CreateWindowStationW("PasteBackWpfTest" + Guid.NewGuid().ToString("N"), 0, 0x37F, IntPtr.Zero);
         if (station == IntPtr.Zero) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "CreateWindowStationW");
         if (!SetProcessWindowStation(station)) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "SetProcessWindowStation");
         var desktop = CreateDesktopW("TestDesk", IntPtr.Zero, IntPtr.Zero, 0, 0x1FF, IntPtr.Zero);
@@ -359,7 +359,7 @@ internal static class Program
         Check(Clipboard.GetImage()?.PixelWidth == 2 && ((MemoryStream)Clipboard.GetData("PNG")!).ToArray().SequenceEqual(saved.Image!.Png),
             "historical WebP restored to live clipboard as bitmap and transparent PNG");
         var editor = new System.Windows.Controls.RichTextBox();
-        var window = new Window { Content = editor, Width = 300, Height = 150, Title = "ClipRing image paste test" };
+        var window = new Window { Content = editor, Width = 300, Height = 150, Title = "PasteBack image paste test" };
         window.Show();
         editor.Focus();
         editor.UpdateLayout();

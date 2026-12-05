@@ -6,7 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using SkiaSharp;
 
-namespace ClipRing.Wpf;
+namespace PasteBack.Wpf;
 
 internal sealed record ClipImage(byte[] Png, BitmapSource Thumbnail, string? Path, int PixelWidth, int PixelHeight)
 {

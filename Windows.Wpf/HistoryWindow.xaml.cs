@@ -6,7 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 
-namespace ClipRing.Wpf;
+namespace PasteBack.Wpf;
 
 public partial class HistoryWindow : Window
 {

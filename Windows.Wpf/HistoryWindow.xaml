@@ -1,8 +1,8 @@
-<Window x:Class="ClipRing.Wpf.HistoryWindow"
+<Window x:Class="PasteBack.Wpf.HistoryWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="clr-namespace:ClipRing.Wpf"
-    Title="剪贴环" ThemeMode="System" Width="356" SizeToContent="Height" WindowStyle="None"
+    xmlns:local="clr-namespace:PasteBack.Wpf"
+    Title="PasteBack" ThemeMode="System" Width="356" SizeToContent="Height" WindowStyle="None"
     ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
     AllowsTransparency="True" Background="Transparent" FontFamily="Segoe UI, Microsoft YaHei UI">
   <Grid

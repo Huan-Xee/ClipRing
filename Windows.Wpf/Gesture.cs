@@ -1,4 +1,4 @@
-namespace ClipRing.Wpf;
+namespace PasteBack.Wpf;
 
 internal enum GestureAction { None, Arm, Paste, Advance, Search, Commit, Cancel }
 internal enum Phase { Idle, Waiting, Choosing, UntilRelease }

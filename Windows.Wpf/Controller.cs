@@ -6,7 +6,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
 
-namespace ClipRing.Wpf;
+namespace PasteBack.Wpf;
 
 internal sealed class Controller : IDisposable
 {

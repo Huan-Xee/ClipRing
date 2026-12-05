@@ -5,7 +5,7 @@ using System.Threading;
 using System.Windows;
 using Forms = System.Windows.Forms;
 
-namespace ClipRing.Wpf;
+namespace PasteBack.Wpf;
 
 internal static class Program
 {
@@ -15,7 +15,7 @@ internal static class Program
         using var singleton = new Mutex(false, @"Local\ClipRing.Desktop", out bool first);
         if (!first)
         {
-            MessageBox.Show("剪贴环已在运行。要试用 WPF 版，请先从托盘退出当前版本。", "剪贴环");
+            MessageBox.Show("PasteBack 已在运行。", "PasteBack");
             return 0;
         }
         Forms.Application.SetColorMode(Forms.SystemColorMode.System);
@@ -41,16 +41,16 @@ internal static class Program
                 }
                 settings?.Activate();
             });
-            menu.Items.Add("退出剪贴环", null, (_, _) => app.Shutdown());
+            menu.Items.Add("退出 PasteBack", null, (_, _) => app.Shutdown());
             using var icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
             using var tray = new Forms.NotifyIcon { Icon = icon ?? SystemIcons.Application,
-                ContextMenuStrip = menu, Text = "剪贴环 · 长按 Ctrl+V", Visible = true };
-            controller.PasteFailed += () => tray.ShowBalloonTip(2000, "剪贴环", "粘贴未完成，请检查剪贴板是否正被占用，以及目标窗口的权限。", Forms.ToolTipIcon.Warning);
+                ContextMenuStrip = menu, Text = "PasteBack · 长按 Ctrl+V", Visible = true };
+            controller.PasteFailed += () => tray.ShowBalloonTip(2000, "PasteBack", "粘贴未完成，请检查剪贴板是否正被占用，以及目标窗口的权限。", Forms.ToolTipIcon.Warning);
             return app.Run();
         }
         catch (Win32Exception error)
         {
-            MessageBox.Show(error.Message, "剪贴环启动失败");
+            MessageBox.Show(error.Message, "PasteBack 启动失败");
             return 1;
         }
     }

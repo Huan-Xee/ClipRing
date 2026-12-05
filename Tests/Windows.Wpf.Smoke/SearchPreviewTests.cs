@@ -5,7 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Interop;
 using System.Windows.Media;
-using ClipRing.Wpf;
+using PasteBack.Wpf;
 
 internal static class SearchPreviewTests
 {

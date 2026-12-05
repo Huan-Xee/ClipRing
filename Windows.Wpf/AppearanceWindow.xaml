@@ -1,7 +1,7 @@
-<Window x:Class="ClipRing.Wpf.AppearanceWindow"
+<Window x:Class="PasteBack.Wpf.AppearanceWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="剪贴环 · 外观设置" ThemeMode="System" Width="400" SizeToContent="Height"
+    Title="PasteBack · 外观设置" ThemeMode="System" Width="400" SizeToContent="Height"
     ResizeMode="NoResize" WindowStartupLocation="CenterScreen">
   <StackPanel Margin="24">
     <Grid>

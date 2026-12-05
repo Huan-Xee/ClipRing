@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Text.Json;
 
-namespace ClipRing.Wpf;
+namespace PasteBack.Wpf;
 
 internal sealed record Appearance
 {

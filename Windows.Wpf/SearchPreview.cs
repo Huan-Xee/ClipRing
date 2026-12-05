@@ -4,7 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 
-namespace ClipRing.Wpf;
+namespace PasteBack.Wpf;
 
 public static class SearchPreview
 {

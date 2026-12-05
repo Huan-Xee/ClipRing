@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace ClipRing.Wpf;
+namespace PasteBack.Wpf;
 
 internal static class Native
 {

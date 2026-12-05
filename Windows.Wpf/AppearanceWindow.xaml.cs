@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Windows;
 
-namespace ClipRing.Wpf;
+namespace PasteBack.Wpf;
 
 public partial class AppearanceWindow : Window
 {

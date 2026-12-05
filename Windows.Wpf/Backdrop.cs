@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
-namespace ClipRing.Wpf;
+namespace PasteBack.Wpf;
 
 internal static class Backdrop
 {

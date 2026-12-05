@@ -3,7 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media.Imaging;
 
-namespace ClipRing.Wpf;
+namespace PasteBack.Wpf;
 
 internal sealed record Clip(string Text, ClipImage? Image = null)
 {
