@@ -1,30 +1,37 @@
-# 剪贴环 Windows WPF 开发版
+# PasteBack Windows 版
 
-这个版本用 C# 和 WPF 记录文本、截图和复制的图片，最多保留 40 条，退出后清空。图片在历史列表中显示缩略图。长按 Ctrl+V 选中图片后松开 V，即可粘贴到画图或支持图片的富文本编辑器。单条记录上限为 8 MiB，图片解码上限为 16777216 像素。
+长按 **Ctrl+V** 打开剪贴历史，点按 Ctrl 选择，松开 V 粘贴。Windows 1.1.0 采用 WPF 界面，支持图片缩略图、搜索命中词加粗、跟随系统配色和可调磨玻璃背景。
 
-从资源管理器复制单个本地 PNG、JPEG、WebP、BMP、GIF 或 TIFF 文件时，可以按文件名搜索，在编辑器中粘贴图像，也可在资源管理器中粘贴仍存在的源文件。程序内置 WebP 解码器，支持剪贴板上的 `image/webp` 和 `WebP` 格式。动图及多页图像粘贴到编辑器时取第一帧。图片文字 OCR、其他文件及历史持久化见 [Go 版](../Windows/README.md)。
+## 下载与升级
 
-## 本地开发
+| 系统 | 安装包 |
+| --- | --- |
+| Windows 10 / 11（Intel 或 AMD 64 位） | [下载 x64 安装包](https://github.com/Huan-Xee/PasteBack/releases/download/windows-v1.1.0/PasteBack-Setup-x64.exe) |
+| Windows 10（32 位） | [下载 x86 安装包](https://github.com/Huan-Xee/PasteBack/releases/download/windows-v1.1.0/PasteBack-Setup-x86.exe) |
 
-在 Windows 上安装 .NET 10 SDK，在仓库根目录运行：
+安装包自带 .NET 桌面运行时。升级前请从系统托盘退出旧版，运行安装包后从开始菜单打开 PasteBack。也可以下载便携 ZIP，解压后运行 `PasteBack.exe`。[便携版和 SHA-256 校验文件](https://github.com/Huan-Xee/PasteBack/releases/tag/windows-v1.1.0)
 
-```powershell
-dotnet run --project Windows.Wpf
-```
+**历史记录**　1.1.0 从启动后的复制开始记录，退出时清空本次历史。升级会保留 1.0.x 的本地历史文件；查看旧记录可使用 [1.0.1 便携版](https://github.com/Huan-Xee/PasteBack/releases/tag/windows-v1.0.1)。两个版本共用单实例标识，切换前请先退出当前版本。
 
-两个 Windows 版本共用单实例标识。试用前，请从托盘退出正在运行的剪贴环。复制两段不同的文字，在记事本中长按 Ctrl+V 约 0.4 秒，保持 V 按下，松开再点按 Ctrl 切换记录，最后松开 V 粘贴。按 Esc 可取消，短按 Ctrl+V 粘贴当前剪贴板内容。
+## 选择与搜索
 
-面板布局、行模板和选中颜色位于 [HistoryWindow.xaml](HistoryWindow.xaml)。[Gesture.cs](Gesture.cs) 处理按键状态，[Controller.cs](Controller.cs) 连接系统消息、面板和粘贴操作。
+1. 复制几段文字或一张图片，把光标放到要粘贴的位置。
+2. 长按 **Ctrl+V** 约 0.4 秒，保持 V 按下，松开后再点按 Ctrl 切换记录。松开 V 粘贴，按 Esc 取消。
+3. 要搜索，在列表中按住 V 点一下 F，再松开 V。输入文字或图片文件名，用 ↑ / ↓ 选择结果，按 Enter 粘贴。多个关键词可用空格分隔，结果会加粗显示命中的文字。
+
+## 图片和外观
+
+可以记录截图，也可以从资源管理器复制单个本地 PNG、JPEG、WebP、BMP、GIF 或 TIFF 文件。在编辑器中可粘贴图像，在资源管理器中可粘贴仍存在的源文件。动图和多页图像取第一帧。历史最多 40 条、合计 32 MiB，单条上限为 8 MiB。
 
 右键托盘图标打开「外观设置」，可调节面板背景不透明度、磨玻璃效果及候选项圆角。点击「预览」后，拖动滑块可查看实际效果。点击「保存」立即生效并保留到下次启动。高对比度模式或系统关闭透明效果时，面板使用不透明背景。
 
-要搜索历史，请在面板打开时保持 V 按下，点一下 F，再松开 V。输入关键词后，用 ↑ / ↓ 选择匹配记录，按 Enter 粘贴到原窗口，按 Esc 取消。搜索匹配整段文字，忽略英文大小写，支持用空格分隔多个关键词。结果显示命中词附近的片段，并加粗匹配文字；粘贴时使用完整记录。
-
 ## 验证与构建
 
+在 Windows 上安装 .NET 10 SDK，然后从仓库根目录运行：
+
 ```powershell
+dotnet run --project Windows.Wpf
 dotnet run --project Tests/Windows.Wpf.Smoke -c Release
-dotnet publish Windows.Wpf -c Release -r win-x64 --self-contained true -o dist/windows-wpf/x64
 ```
 
-运行输出目录中的 `ClipRing.Wpf.exe`。分发时请保留完整输出目录。另有 `--clipboard` 测试模式，在可创建独立窗口站的 Windows 测试机上验证系统剪贴板采集及排除标记。
+面板布局见 [HistoryWindow.xaml](HistoryWindow.xaml)，按键手势见 [Gesture.cs](Gesture.cs)。Windows 自动验证覆盖剪贴板采集、图片粘贴和高对比度选中态。[构建与验证工作流](../.github/workflows/windows-wpf.yml)

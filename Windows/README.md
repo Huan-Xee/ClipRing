@@ -1,4 +1,6 @@
-# PasteBack Windows 版
+# PasteBack Windows 1.0.x（Go 版）
+
+Windows 正式版自 1.1.0 起采用 WPF。[下载当前版本并查看使用指南](../Windows.Wpf/README.md)
 
 从任意应用中长按 **Ctrl+V**，在鼠标附近选一条历史记录，松开 **V** 即可粘贴。截图和图片也能按图中文字搜索。复制仍用 **Ctrl+C**，粘贴当前剪贴板只需短按 **Ctrl+V**。
 
