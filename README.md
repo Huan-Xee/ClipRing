@@ -8,7 +8,7 @@
 | --- | --- |
 | Windows 11、Windows 10（Intel / AMD，64 位） | [Windows 1.1.0 x64 安装包](https://github.com/Huan-Xee/PasteBack/releases/download/windows-v1.1.0/PasteBack-Setup-x64.exe) |
 | Windows 10（32 位） | [Windows 1.1.0 x86 安装包](https://github.com/Huan-Xee/PasteBack/releases/download/windows-v1.1.0/PasteBack-Setup-x86.exe) |
-| macOS 13 或更高版本，Apple 芯片 Mac（ARM64） | [macOS 1.9.1 DMG](https://github.com/Huan-Xee/PasteBack/releases/download/v1.9.1/PasteBack-1.9.1-arm64.dmg) |
+| macOS 13 或更高版本，Apple 芯片 Mac（ARM64） | [macOS 1.9.2 DMG](https://github.com/Huan-Xee/PasteBack/releases/download/v1.9.2/PasteBack-1.9.2-arm64.dmg) |
 
 ## 界面示例
 

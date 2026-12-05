@@ -84,9 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func installMenu() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        let image = NSImage(systemSymbolName: "rectangle.stack", accessibilityDescription: "PasteBack")
-        image?.isTemplate = true
-        statusItem.button?.image = image
+        statusItem.button?.image = makeMenuBarIcon()
         statusItem.button?.toolTip = "PasteBack · 长按 ⌘V 查看历史"
         let menu = NSMenu()
         menu.autoenablesItems = false

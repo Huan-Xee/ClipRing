@@ -8,8 +8,8 @@
     <key>CFBundleExecutable</key><string>PasteBack</string>
     <key>CFBundleIconFile</key><string>PasteBack</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleVersion</key><string>14</string>
-    <key>CFBundleShortVersionString</key><string>1.9.1</string>
+    <key>CFBundleVersion</key><string>15</string>
+    <key>CFBundleShortVersionString</key><string>1.9.2</string>
     <key>CFBundleDevelopmentRegion</key><string>zh-Hans</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>
