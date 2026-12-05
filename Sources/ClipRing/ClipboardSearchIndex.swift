@@ -5,16 +5,25 @@ import Vision
 struct ClipboardSearchResult {
     let entry: ClipboardEntry
     let detail: String
+    var highlightRegions: [CGRect] = []
+    var previewItemIndex = 0
 }
 
 private struct SearchField {
     enum Kind { case content, filename, link, ocr }
     let value: NSString
     let kind: Kind
+    let imageLine: ImageLine?
 
-    init(_ value: String, _ kind: Kind) {
+    struct ImageLine {
+        let itemIndex: Int
+        let bounds: CGRect
+    }
+
+    init(_ value: String, _ kind: Kind, imageLine: ImageLine? = nil) {
         self.value = value as NSString
         self.kind = kind
+        self.imageLine = imageLine
     }
 
     func snippet(around match: NSRange) -> String {
@@ -169,7 +178,18 @@ final class ClipboardSearchIndex {
                     break
                 }
             }
-            if allFound { matches.append(ClipboardSearchResult(entry: entry, detail: detail ?? entry.subtitle)) }
+            guard allFound else { continue }
+            var result = ClipboardSearchResult(entry: entry, detail: detail ?? entry.subtitle)
+            for field in values {
+                if cancelled() { return [] }
+                guard let line = field.imageLine,
+                      result.highlightRegions.isEmpty || result.previewItemIndex == line.itemIndex,
+                      tokens.contains(where: { field.value.range(of: $0, options: options).location != NSNotFound })
+                else { continue }
+                result.previewItemIndex = line.itemIndex
+                result.highlightRegions.append(line.bounds)
+            }
+            matches.append(result)
         }
         return matches
     }
@@ -218,7 +238,7 @@ private final class ExtractionOperation: Operation, @unchecked Sendable {
         lock.unlock()
         guard let entry, !isCancelled else { return }
         var extra: [SearchField] = []
-        for item in entry.items {
+        for (itemIndex, item) in entry.items.enumerated() {
             guard !isCancelled else { return }
             autoreleasepool {
                 if let file = ClipboardImage.fileReference(item),
@@ -232,8 +252,8 @@ private final class ExtractionOperation: Operation, @unchecked Sendable {
                     extra.append(SearchField(rich, .content))
                 }
                 let image = ClipboardImage.bitmap(item) ?? (entry.items.count == 1 ? ClipboardImage.snapshotFile([item])?.first?.first : nil)
-                if let image, !isCancelled, let text = recognize(image.data), !text.isEmpty {
-                    extra.append(SearchField(text, .ocr))
+                if let image, !isCancelled, let lines = recognize(image.data, itemIndex: itemIndex) {
+                    extra.append(contentsOf: lines)
                 }
             }
         }
@@ -264,7 +284,7 @@ private final class ExtractionOperation: Operation, @unchecked Sendable {
         }
     }
 
-    private func recognize(_ data: Data) -> String? {
+    private func recognize(_ data: Data, itemIndex: Int) -> [SearchField]? {
         guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -290,6 +310,9 @@ private final class ExtractionOperation: Operation, @unchecked Sendable {
         }
         do { try VNImageRequestHandler(cgImage: image).perform([request]) }
         catch { return nil }
-        return request.results?.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+        return request.results?.compactMap { observation in
+            guard let text = observation.topCandidates(1).first?.string, !text.isEmpty else { return nil }
+            return SearchField(text, .ocr, imageLine: .init(itemIndex: itemIndex, bounds: observation.boundingBox))
+        }
     }
 }

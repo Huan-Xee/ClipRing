@@ -36,11 +36,10 @@ private final class EntryCell: NSTableCellView {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
+        icon.installSizeConstraints(iconSide: 38)
         NSLayoutConstraint.activate([
             icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
             icon.centerYAnchor.constraint(equalTo: centerYAnchor),
-            icon.widthAnchor.constraint(equalToConstant: 38),
-            icon.heightAnchor.constraint(equalToConstant: 38),
             title.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 11),
             title.trailingAnchor.constraint(lessThanOrEqualTo: timestamp.leadingAnchor, constant: -10),
             title.bottomAnchor.constraint(equalTo: centerYAnchor, constant: 1),
@@ -63,30 +62,33 @@ private final class EntryCell: NSTableCellView {
         title.stringValue = entry.title
         title.lineBreakMode = entry.symbolName == "photo" ? .byTruncatingMiddle : .byTruncatingTail
         detail.stringValue = entry.subtitle
-        timestamp.stringValue = time
+        timestamp.stringValue = entry.isFavorite ? "★  \(time)" : time
         icon.display(entry, cache: thumbnails)
         let secondary: NSColor = selected ? .alternateSelectedControlTextColor : .secondaryLabelColor
         icon.selected = selected
         title.textColor = selected ? .alternateSelectedControlTextColor : .labelColor
         detail.textColor = secondary
         timestamp.textColor = secondary
-        setAccessibilityLabel([entry.title, entry.subtitle, time].joined(separator: "，"))
+        let labels = [entry.title, entry.subtitle, time] + (entry.isFavorite ? ["已收藏"] : [])
+        setAccessibilityLabel(labels.joined(separator: "，"))
     }
 }
 
 final class HistoryPanel: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     private let window = ChooserWindow(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                                        backing: .buffered, defer: false)
+    private let background = HistoryGlassBackground(frame: .zero)
     private let table = NSTableView()
     private let scroll = NSScrollView()
     private let counter = NSTextField(labelWithString: "")
     private let emptyState = NSStackView()
     private let footerLine = NSBox()
     private let footer = NSStackView()
+    private let preview = ImagePreviewPanel()
     private var thumbnails = ClipboardThumbnailCache()
     private var entries: [ClipboardEntry] = []
     private var selectedIndex = -1
-    private let rowHeight: CGFloat = 52
+    var presentationFrame: NSRect? { window.isVisible ? window.frame : nil }
     private static let time: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm"
@@ -112,17 +114,11 @@ final class HistoryPanel: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         window.isOpaque = false
         window.animationBehavior = .none
 
-        let surface = NSVisualEffectView()
-        surface.material = .hudWindow
-        surface.blendingMode = .behindWindow
-        surface.state = .active
-        surface.wantsLayer = true
-        surface.layer?.cornerRadius = 16
-        surface.layer?.cornerCurve = .continuous
-        surface.layer?.masksToBounds = true
-        surface.layer?.borderWidth = 1
-        surface.layer?.borderColor = NSColor.gray.withAlphaComponent(0.4).cgColor
+        let surface = NSView()
         window.contentView = surface
+        background.frame = surface.bounds
+        background.autoresizingMask = [.width, .height]
+        surface.addSubview(background)
 
         let heading = NSTextField(labelWithString: "剪贴板历史")
         heading.font = .systemFont(ofSize: 17, weight: .semibold)
@@ -141,7 +137,7 @@ final class HistoryPanel: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         table.usesAlternatingRowBackgroundColors = false
         table.allowsColumnReordering = false
         table.intercellSpacing = .zero
-        table.rowHeight = rowHeight
+        table.rowHeight = ClipboardThumbnailView.standardRowHeight
         table.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
         table.selectionHighlightStyle = .regular
         table.delegate = self
@@ -216,8 +212,50 @@ final class HistoryPanel: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         return group
     }
 
+    static func screenIndex(near point: NSPoint, in frames: [NSRect]) -> Int? {
+        if let index = frames.firstIndex(where: { $0.contains(point) }) { return index }
+        // A pointer on the outer edge, or a display being disconnected, can lie outside all frames.
+        func distanceSquared(to frame: NSRect) -> CGFloat {
+            let dx = max(frame.minX - point.x, 0, point.x - frame.maxX)
+            let dy = max(frame.minY - point.y, 0, point.y - frame.maxY)
+            return dx * dx + dy * dy
+        }
+        return frames.indices.min { distanceSquared(to: frames[$0]) < distanceSquared(to: frames[$1]) }
+    }
+
+    static func frame(near pointer: NSPoint, in visibleFrame: NSRect, rowHeights: [CGFloat]) -> NSRect {
+        let gap: CGFloat = 8
+        let width = min(460, visibleFrame.width)
+        let chrome: CGFloat = 106
+        let desired = rowHeights.isEmpty ? 160 : chrome + rowHeights.prefix(7).reduce(0, +)
+        // Leave room around the cursor on short displays. A dense image history
+        // scrolls within the chooser instead of growing to the full screen.
+        let maxHeight = min(600, max(chrome + (rowHeights.first ?? 0), visibleFrame.height * 0.75))
+        let height = min(desired, maxHeight, visibleFrame.height)
+        let right = pointer.x + gap
+        let left = pointer.x - gap - width
+        let below = pointer.y - gap - height
+        let above = pointer.y + gap
+        let x = right + width <= visibleFrame.maxX ? right : left
+        let y = below >= visibleFrame.minY ? below : above
+        return NSRect(x: min(max(x, visibleFrame.minX), visibleFrame.maxX - width),
+                      y: min(max(y, visibleFrame.minY), visibleFrame.maxY - height),
+                      width: width, height: height)
+    }
+
+    func setGlassTransparency(_ percent: Int) {
+        background.setTransparency(percent)
+    }
+
+    func setFrostedGlass(_ enabled: Bool) {
+        background.setFrostedGlass(enabled)
+    }
+
     func show(entries: [ClipboardEntry], selected: Int) {
-        guard let screen = NSScreen.main ?? NSScreen.screens.first else {
+        preview.hide()
+        let pointer = NSEvent.mouseLocation
+        let screens = NSScreen.screens
+        guard let index = Self.screenIndex(near: pointer, in: screens.map(\.frame)) else {
             hide()
             return
         }
@@ -225,17 +263,16 @@ final class HistoryPanel: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         selectedIndex = -1
         for view in [counter, scroll, footerLine, footer] { view.isHidden = entries.isEmpty }
         emptyState.isHidden = !entries.isEmpty
-        let screenFrame = screen.visibleFrame
-        let width = min(460, max(1, screenFrame.width - 32))
-        let chrome: CGFloat = 106
-        let visibleRows = min(entries.count, 7, max(1, Int((screenFrame.height - chrome - 32) / rowHeight)))
-        let height = entries.isEmpty ? 160 : chrome + CGFloat(visibleRows) * rowHeight
-        let frame = NSRect(x: (screenFrame.midX - width / 2).rounded(),
-                           y: (screenFrame.midY - height / 2).rounded(), width: width, height: height)
+        let heights = entries.prefix(7).map(ClipboardThumbnailView.rowHeight(for:))
+        let frame = Self.frame(near: pointer, in: screens[index].visibleFrame, rowHeights: heights)
         window.setFrame(frame, display: false)
         window.contentView?.layoutSubtreeIfNeeded()
         table.tableColumns.first?.width = scroll.contentSize.width
         table.reloadData()
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            table.noteHeightOfRows(withIndexesChanged: IndexSet(integersIn: entries.indices))
+        }
         window.orderFrontRegardless()
         if entries.isEmpty {
             announce("还没有拷贝记录。请先用 Command C 拷贝内容，再长按 Command V 查看。")
@@ -256,6 +293,7 @@ final class HistoryPanel: NSObject, NSTableViewDataSource, NSTableViewDelegate {
             }
         }
         counter.stringValue = "\(index + 1) / \(entries.count)"
+        preview.select(entry: entries[index], beside: window.frame, on: window.screen)
         announce("第 \(index + 1) 项，\(entries[index].title)")
     }
 
@@ -267,6 +305,7 @@ final class HistoryPanel: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     }
 
     func hide() {
+        preview.hide()
         window.orderOut(nil)
         thumbnails = ClipboardThumbnailCache()
         entries.removeAll()
@@ -276,11 +315,17 @@ final class HistoryPanel: NSObject, NSTableViewDataSource, NSTableViewDelegate {
 
     func numberOfRows(in tableView: NSTableView) -> Int { entries.count }
 
+    func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
+        guard entries.indices.contains(row) else { return ClipboardThumbnailView.standardRowHeight }
+        return ClipboardThumbnailView.rowHeight(for: entries[row])
+    }
+
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
         ClipboardRowView()
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        guard entries.indices.contains(row) else { return nil }
         let id = NSUserInterfaceItemIdentifier("entry")
         let cell = tableView.makeView(withIdentifier: id, owner: nil) as? EntryCell ?? EntryCell(frame: .zero)
         cell.identifier = id

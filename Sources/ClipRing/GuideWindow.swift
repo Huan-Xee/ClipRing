@@ -2,15 +2,18 @@ import AppKit
 
 final class GuideWindow {
     private let window: NSWindow
-    private let action: () -> Void
+    private let action: () -> Bool
     private let message = NSTextField(wrappingLabelWithString: "")
     private let button = NSButton()
     private let indicator = NSImageView()
-    private var ready = false
+    private var status: ShortcutStatus?
+    private let location: URL
 
-    init(requestAccess: @escaping () -> Void) {
+    init(requestAccess: @escaping () -> Bool) {
         action = requestAccess
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 446, height: 385),
+        let bundle = Bundle.main
+        location = bundle.bundleURL.pathExtension == "app" ? bundle.bundleURL : (bundle.executableURL ?? bundle.bundleURL)
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 446, height: 457),
                           styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = "剪贴环"
         window.titleVisibility = .hidden
@@ -34,14 +37,14 @@ final class GuideWindow {
         header.spacing = 12
 
         let steps = NSGridView(views: [
-            [key("⌘ V"), label("长按 0.4 秒，打开最近拷贝的记录。")],
+            [key("⌘ V"), label("长按打开最近记录，可在「设置」调整时长。")],
             [key("⌘"), label("按住 V，松开 ⌘ 后，每点一次 ⌘ 就下移一项。")],
             [key("V ↑"), label("松开 V，将选中内容粘贴到原应用。")]
         ])
         steps.columnSpacing = 12
         steps.rowSpacing = 10
         steps.yPlacement = .center
-        let tip = NSTextField(wrappingLabelWithString: "松开 ⌘，保持 V 按下，点 F 搜索。松开 V 后输入，回车粘贴。\n⌘C 照常复制，短按 ⌘V 照常粘贴。按 Esc 可取消。")
+        let tip = NSTextField(wrappingLabelWithString: "松开 ⌘，按住 V 点 F 搜索。松开 V 后，按 Tab 输入，回车粘贴。\n选中结果时，S 收藏，⌫ 删除，空格预览。\n⌘C 照常复制，短按 ⌘V 照常粘贴。按 Esc 可取消。")
         tip.preferredMaxLayoutWidth = 386
         tip.font = .systemFont(ofSize: 12)
         tip.textColor = .secondaryLabelColor
@@ -61,7 +64,21 @@ final class GuideWindow {
         button.keyEquivalent = "\r"
         button.target = self
         button.action = #selector(performAction)
-        let root = NSStackView(views: [header, steps, tip, rule, state, button])
+        let path = NSTextField(labelWithString: location.path)
+        path.font = .systemFont(ofSize: 11)
+        path.textColor = .secondaryLabelColor
+        path.lineBreakMode = .byTruncatingMiddle
+        path.toolTip = location.path
+        path.isSelectable = true
+        path.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        path.setAccessibilityLabel("当前运行位置")
+        let reveal = NSButton(title: "在访达中显示", target: self, action: #selector(revealApp))
+        reveal.bezelStyle = .rounded
+        reveal.controlSize = .small
+        reveal.setContentHuggingPriority(.required, for: .horizontal)
+        let locationRow = NSStackView(views: [path, reveal])
+        locationRow.spacing = 8
+        let root = NSStackView(views: [header, steps, tip, rule, state, locationRow, button])
         root.orientation = .vertical
         root.alignment = .leading
         root.spacing = 14
@@ -76,7 +93,8 @@ final class GuideWindow {
             root.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -28),
             root.topAnchor.constraint(equalTo: content.topAnchor, constant: 8),
             rule.widthAnchor.constraint(equalTo: root.widthAnchor),
-            state.widthAnchor.constraint(lessThanOrEqualTo: root.widthAnchor)
+            state.widthAnchor.constraint(lessThanOrEqualTo: root.widthAnchor),
+            locationRow.widthAnchor.constraint(equalTo: root.widthAnchor)
         ])
         window.center()
     }
@@ -107,27 +125,37 @@ final class GuideWindow {
         return field
     }
 
-    func update(ready: Bool, trusted: Bool) {
-        self.ready = ready
-        let symbol = ready ? "checkmark.circle.fill" : "hand.raised.fill"
-        indicator.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-        indicator.contentTintColor = ready ? .systemGreen : .systemOrange
-        button.title = ready ? "开始使用" : "打开辅助功能设置…"
-        if ready {
-            message.stringValue = "快捷键已启用。若系统询问是否允许读取剪贴板，请选择允许。"
-        } else if trusted {
-            message.stringValue = "已取得权限。若快捷键仍未启用，请退出并重新打开剪贴环。"
-        } else {
-            message.stringValue = "请在「隐私与安全性 → 辅助功能」中启用剪贴环，以便识别长按手势并粘贴到当前应用。"
+    func update(_ status: ShortcutStatus) {
+        guard self.status != status else { return }
+        self.status = status
+        let symbol: String
+        switch status {
+        case .ready:
+            symbol = "checkmark.circle.fill"
+            button.title = "开始使用"
+            message.stringValue = "快捷键已启用。点击「开始使用」，切回要粘贴的应用，再长按 ⌘V。若系统询问是否允许读取剪贴板，请选择允许。"
+        case .reconnecting:
+            symbol = "arrow.clockwise.circle"
+            button.title = "立即重试"
+            message.stringValue = "已获得辅助功能权限，快捷键连接中。剪贴环会每两秒重试。"
+        case .needsPermission:
+            symbol = "hand.raised.fill"
+            button.title = "打开辅助功能设置…"
+            message.stringValue = "请在「隐私与安全性 → 辅助功能」中启用下方位置的剪贴环。"
         }
+        indicator.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        indicator.contentTintColor = status == .ready ? .systemGreen : .systemOrange
+    }
+
+    @objc private func revealApp() {
+        NSWorkspace.shared.activateFileViewerSelecting([location])
     }
 
     @objc private func performAction() {
-        if ready {
+        let wasReady = status == .ready
+        if action() && wasReady {
             window.orderOut(nil)
             NSApp.deactivate()
-        } else {
-            action()
         }
     }
 

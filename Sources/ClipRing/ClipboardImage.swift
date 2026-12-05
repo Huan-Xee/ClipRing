@@ -146,18 +146,37 @@ enum ClipboardImage {
 
     // Read through ImageIO's URL-backed decoder; keep only the small thumbnail
     // even when a source file is larger than the history's encoded-byte budget.
-    static func fileThumbnail(_ formats: [Format], maxPixelSize: Int = 96) -> CGImage? {
-        guard maxPixelSize > 0, let file = localImageFile(formats), file.size <= 512 * 1024 * 1024,
-              let source = CGImageSourceCreateWithURL(file.url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
-              let type = CGImageSourceGetType(source) as String?, isImageType(type),
+    static func fileThumbnail(_ formats: [Format], maxPixelSize: Int = 320) -> CGImage? {
+        guard let file = localImageFile(formats), file.size <= 512 * 1024 * 1024,
+              let source = CGImageSourceCreateWithURL(file.url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary)
+        else { return nil }
+        return thumbnail(source, maxPixelSize: maxPixelSize)
+    }
+
+    static func thumbnail(_ bitmap: Data, maxPixelSize: Int) -> CGImage? {
+        guard let source = imageSource(bitmap) else { return nil }
+        return thumbnail(source, maxPixelSize: maxPixelSize)
+    }
+
+    // Both Vision and the preview draw an upright raster. The EXIF transform
+    // is applied once by ImageIO; normalized recognition boxes need no rotation.
+    static func preview(_ formats: [Format], maxPixelSize: Int) -> CGImage? {
+        if let embedded = bitmap(formats) {
+            return thumbnail(embedded.data, maxPixelSize: maxPixelSize)
+        }
+        return fileThumbnail(formats, maxPixelSize: maxPixelSize)
+    }
+
+    private static func thumbnail(_ source: CGImageSource, maxPixelSize: Int) -> CGImage? {
+        guard maxPixelSize > 0, let type = CGImageSourceGetType(source) as String?, isImageType(type),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? Int,
               let height = properties[kCGImagePropertyPixelHeight] as? Int,
               width > 0, height > 0, width <= 120_000_000 / height else { return nil }
         let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageIfAbsent: true,
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: min(96, maxPixelSize),
+            kCGImageSourceThumbnailMaxPixelSize: min(2048, maxPixelSize),
             kCGImageSourceShouldCacheImmediately: true
         ]
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)

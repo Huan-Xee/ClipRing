@@ -22,6 +22,13 @@ final class ClipboardThumbnailCache {
 }
 
 final class ClipboardThumbnailView: NSImageView {
+    static let previewSize = NSSize(width: 160, height: 104)
+    static let standardRowHeight: CGFloat = 52
+
+    static func rowHeight(for entry: ClipboardEntry) -> CGFloat {
+        entry.symbolName == "photo" ? previewSize.height + 18 : standardRowHeight
+    }
+
     private static let workers: OperationQueue = {
         let queue = OperationQueue()
         queue.name = "ClipRing.thumbnails"
@@ -36,11 +43,23 @@ final class ClipboardThumbnailView: NSImageView {
     private var source: ClipboardEntry.Representation?
     private var work: BlockOperation?
     private var hasThumbnail = false
+    private var iconSide: CGFloat = 38
+    private lazy var thumbnailWidth = widthAnchor.constraint(equalToConstant: iconSide)
+    private lazy var thumbnailHeight = heightAnchor.constraint(equalToConstant: iconSide)
     var selected = false { didSet { updateTint() } }
+
+    func installSizeConstraints(iconSide: CGFloat) {
+        self.iconSide = iconSide
+        thumbnailWidth.constant = iconSide
+        thumbnailHeight.constant = iconSide
+        NSLayoutConstraint.activate([thumbnailWidth, thumbnailHeight])
+    }
 
     func display(_ entry: ClipboardEntry, cache: ClipboardThumbnailCache) {
         let formats = entry.items.first ?? []
         let photo = entry.symbolName == "photo"
+        thumbnailWidth.constant = photo ? Self.previewSize.width : iconSide
+        thumbnailHeight.constant = photo ? Self.previewSize.height : iconSide
         let embedded = photo ? formats.first(where: { ClipboardImage.isImageType($0.type) }) : nil
         let source = embedded ?? (photo ? ClipboardImage.fileReference(formats) : nil)
         if self.cache === cache, entryID == entry.id, self.source == source, symbolName == entry.symbolName { return }
@@ -71,7 +90,8 @@ final class ClipboardThumbnailView: NSImageView {
                 let thumbnail = NSImage(cgImage: preview, size: .zero)
                 // A legacy file-only reference can change independently of its clipboard representation.
                 if embedded != nil {
-                    cache.images.setObject(.init(source, thumbnail), forKey: id as NSUUID, cost: source.data.count)
+                    let cost = source.data.count + preview.height * preview.bytesPerRow
+                    cache.images.setObject(.init(source, thumbnail), forKey: id as NSUUID, cost: cost)
                 }
                 self.show(thumbnail)
                 self.work = nil
@@ -82,14 +102,9 @@ final class ClipboardThumbnailView: NSImageView {
     }
 
     private static func thumbnail(bitmap: Data?, formats: [ClipboardEntry.Representation]) -> CGImage? {
-        guard let bitmap else { return ClipboardImage.fileThumbnail(formats) }
-        guard let decoder = CGImageSourceCreateWithData(bitmap as CFData, [kCGImageSourceShouldCache: false] as CFDictionary)
-        else { return nil }
-        return CGImageSourceCreateThumbnailAtIndex(decoder, 0, [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: 96
-        ] as CFDictionary)
+        let pixels = Int(max(previewSize.width, previewSize.height) * 2)
+        guard let bitmap else { return ClipboardImage.fileThumbnail(formats, maxPixelSize: pixels) }
+        return ClipboardImage.thumbnail(bitmap, maxPixelSize: pixels)
     }
 
     func reset() {

@@ -7,8 +7,9 @@ final class GestureMonitor {
         case idle, pending, choosing, awaitingRelease
     }
 
-    static let holdInterval: TimeInterval = 0.40
     private static let eventMarker: Int64 = 0x434C495052494E47
+    private let holdDuration: () -> TimeInterval
+    private let canCapture: () -> Bool
     private let onOpen: () -> Bool
     private let onNext: () -> Void
     private let onCommit: () -> Void
@@ -26,26 +27,33 @@ final class GestureMonitor {
     private var layoutObserver: NSObjectProtocol?
     private var plainFindCode = CGKeyCode(kVK_ANSI_F)
     private var commandFindCode = CGKeyCode(kVK_ANSI_F)
-    private var pasteCode = CGKeyCode(kVK_ANSI_V)
+    private(set) var pasteCode = CGKeyCode(kVK_ANSI_V)
 
     init(onOpen: @escaping () -> Bool, onNext: @escaping () -> Void,
          onCommit: @escaping () -> Void, onCancel: @escaping () -> Void,
-         onSearch: (() -> Void)? = nil) {
+         onSearch: (() -> Void)? = nil,
+         holdDuration: @escaping () -> TimeInterval = { Double(HistoryAppearance.defaultHoldMilliseconds) / 1000 },
+         canCapture: @escaping () -> Bool = { true }) {
         self.onOpen = onOpen
         self.onNext = onNext
         self.onCommit = onCommit
         self.onCancel = onCancel
         self.onSearch = onSearch
+        self.holdDuration = holdDuration
+        self.canCapture = canCapture
     }
 
     deinit { stop() }
 
+    private var isRunning: Bool {
+        guard let tap, CFMachPortIsValid(tap), let source, CFRunLoopSourceIsValid(source) else { return false }
+        return CGEvent.tapIsEnabled(tap: tap)
+    }
+
     @discardableResult
     func start() -> Bool {
-        if let tap {
-            if CGEvent.tapIsEnabled(tap: tap) { return true }
-            stop()
-        }
+        if isRunning { return true }
+        if tap != nil { stop() }
         let mask = [CGEventType.keyDown, .keyUp, .flagsChanged].reduce(CGEventMask(0)) {
             $0 | (CGEventMask(1) << $1.rawValue)
         }
@@ -66,15 +74,23 @@ final class GestureMonitor {
             }, userInfo: Unmanaged.passUnretained(self).toOpaque()
         ) else { return false }
 
+        guard let newSource = CFMachPortCreateRunLoopSource(nil, newTap, 0) else {
+            CFMachPortInvalidate(newTap)
+            return false
+        }
         tap = newTap
-        source = CFMachPortCreateRunLoopSource(nil, newTap, 0)
-        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        source = newSource
+        CFRunLoopAddSource(CFRunLoopGetMain(), newSource, .commonModes)
+        CGEvent.tapEnable(tap: newTap, enable: true)
+        guard isRunning else {
+            stop()
+            return false
+        }
         refreshLayout()
         layoutObserver = DistributedNotificationCenter.default().addObserver(
             forName: Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String),
             object: nil, queue: .main
         ) { [weak self] _ in self?.refreshLayout() }
-        CGEvent.tapEnable(tap: newTap, enable: true)
         return true
     }
 
@@ -100,7 +116,7 @@ final class GestureMonitor {
         if wasChoosing { onCancel() }
     }
 
-    private func refreshLayout() {
+    func refreshLayout() {
         pasteCode = Self.shortcutCode(for: 0x76, fallback: kVK_ANSI_V)
         commandFindCode = Self.shortcutCode(for: 0x66, fallback: kVK_ANSI_F)
         plainFindCode = Self.shortcutCode(for: 0x66, fallback: kVK_ANSI_F, withCommand: false)
@@ -168,12 +184,12 @@ final class GestureMonitor {
             resolvePaste(replay)
         }
 
-        guard phase == .idle, key == pasteCode, isCommand, disallowed.isEmpty, !repeated,
+        guard phase == .idle, key == pasteCode, isCommand, disallowed.isEmpty, !repeated, canCapture(),
               let down = event.copy() else { return false }
         heldPaste = down
         commandDown = true
         phase = .pending
-        let timer = Timer(timeInterval: Self.holdInterval, repeats: false) { [weak self] _ in
+        let timer = Timer(fire: Date(timeIntervalSinceNow: holdDuration()), interval: 0, repeats: false) { [weak self] _ in
             self?.holdElapsed()
         }
         self.timer = timer

@@ -116,4 +116,146 @@ final class ClipboardHistoryTests: XCTestCase {
         XCTAssertTrue(ClipboardHistory(pasteboard: board, directory: directory).entries.isEmpty)
         XCTAssertEqual(board.string(forType: .string), "item \(ClipboardHistory.entryLimit)")
     }
+
+    func testLegacyEntryCanBeFavoritedAndRecopiedWithOriginalID() throws {
+        copy("legacy")
+        let id = try XCTUnwrap(history.entries.first?.id)
+        history.stop()
+        let file = directory.appendingPathComponent(id.uuidString + ".plist")
+        var plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: Data(contentsOf: file),
+            options: [], format: nil) as? [String: Any])
+        plist.removeValue(forKey: "isFavorite")
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0).write(to: file)
+
+        history = ClipboardHistory(pasteboard: board, directory: directory)
+        XCTAssertEqual(history.entries.first?.isFavorite, false)
+        history.toggleFavorite(id)
+        copy("another")
+        copy("legacy")
+        XCTAssertEqual(history.entries.count, 2)
+        XCTAssertEqual(history.entries.first?.id, id)
+        XCTAssertEqual(history.entries.first?.isFavorite, true)
+        history.stop()
+        history = ClipboardHistory(pasteboard: board, directory: directory)
+        XCTAssertEqual(history.entries.first?.id, id)
+        XCTAssertEqual(history.entries.first?.isFavorite, true)
+        history.toggleFavorite(id)
+        history.stop()
+        XCTAssertEqual(ClipboardHistory(pasteboard: board, directory: directory).entries.first?.isFavorite, false)
+    }
+
+    func testFavoritesSurviveOrdinaryCountLimitAcrossRestarts() throws {
+        copy("favorite")
+        let id = try XCTUnwrap(history.entries.first?.id)
+        history.toggleFavorite(id)
+        for i in 0...ClipboardHistory.entryLimit { copy("ordinary \(i)") }
+        let expected = history.entries.map(\.id)
+        XCTAssertEqual(expected.count, ClipboardHistory.entryLimit + 1)
+        XCTAssertEqual(expected.last, id)
+        XCTAssertFalse(history.entries.contains { $0.title == "ordinary 0" })
+        history.stop()
+        history = ClipboardHistory(pasteboard: board, directory: directory)
+        XCTAssertEqual(history.entries.map(\.id), expected)
+        XCTAssertEqual(history.entries.last?.isFavorite, true)
+        history.toggleFavorite(id)
+        XCTAssertEqual(history.entries.count, ClipboardHistory.entryLimit)
+        XCTAssertFalse(history.entries.contains { $0.id == id })
+        history.stop()
+        XCTAssertEqual(ClipboardHistory(pasteboard: board, directory: directory).entries.map(\.id), Array(expected.dropLast()))
+    }
+
+    func testFavoriteBytesDoNotConsumeOrdinaryStorageBudget() throws {
+        let capacity = ClipboardHistory.totalByteLimit / ClipboardHistory.singleByteLimit
+        var ids: [UUID] = []
+        for i in 0..<(capacity + 2) {
+            board.clearContents()
+            let data = Data(repeating: UInt8(65 + i), count: ClipboardHistory.singleByteLimit)
+            XCTAssertTrue(board.setData(data, forType: .string))
+            history.refresh()
+            let id = try XCTUnwrap(history.entries.first?.id)
+            ids.append(id)
+            if i == 0 { history.toggleFavorite(id) }
+        }
+        let expected = Array(ids.suffix(capacity).reversed()) + [ids[0]]
+        XCTAssertEqual(history.entries.map(\.id), expected)
+        history.stop()
+        let loaded = ClipboardHistory(pasteboard: board, directory: directory)
+        XCTAssertEqual(loaded.entries.map(\.id), expected)
+        XCTAssertEqual(loaded.entries.last?.isFavorite, true)
+    }
+
+    func testRestoreTrimsByCopyDateAndKeepsOldestFavorite() throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        var ids: [UUID] = []
+        for i in (0..<(ClipboardHistory.entryLimit + 3)).reversed() {
+            let entry = ClipboardEntry(items: [[.init(type: "public.utf8-plain-text", data: Data("item \(i)".utf8))]],
+                date: Date(timeIntervalSince1970: TimeInterval(i)), isFavorite: i == 0)
+            let file = directory.appendingPathComponent(entry.id.uuidString + ".plist")
+            try encoder.encode(entry).write(to: file)
+            ids.append(entry.id)
+        }
+        let loaded = ClipboardHistory(pasteboard: board, directory: directory)
+        let expected = Array(ids.prefix(ClipboardHistory.entryLimit)) + [try XCTUnwrap(ids.last)]
+        XCTAssertEqual(loaded.entries.map(\.id), expected)
+        XCTAssertEqual(loaded.entries.last?.isFavorite, true)
+        let remaining = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        XCTAssertEqual(remaining.count, expected.count)
+        loaded.clear()
+        XCTAssertTrue(ClipboardHistory(pasteboard: board, directory: directory).entries.isEmpty)
+    }
+
+    private func copyImageFile() throws -> ClipboardEntry {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let path = directory.appendingPathComponent("sample.png")
+        let png = try XCTUnwrap(Data(base64Encoded:
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jBk0AAAAASUVORK5CYII="))
+        try png.write(to: path)
+        copy(path.absoluteString, as: .fileURL)
+        return try XCTUnwrap(history.entries.first)
+    }
+
+    func testFavoriteSurvivesPendingImageEnrichmentAndRestart() throws {
+        let entry = try copyImageFile()
+        history.toggleFavorite(entry.id)
+        let prepared = expectation(description: "image snapshot complete")
+        history.preparePaste(entry, forFinder: false) { _ in prepared.fulfill() }
+        wait(for: [prepared], timeout: 3)
+        let updated = try XCTUnwrap(history.entries.first)
+        XCTAssertEqual(updated.id, entry.id)
+        XCTAssertTrue(updated.isFavorite)
+        XCTAssertTrue(updated.items[0].contains { $0.type == "public.png" })
+        history.stop()
+        XCTAssertEqual(ClipboardHistory(pasteboard: board, directory: directory).entries.first?.isFavorite, true)
+    }
+
+    func testDeletingFavoriteCancelsPendingPasteAndEnrichment() throws {
+        copy("keep")
+        let retained = try XCTUnwrap(history.entries.first?.id)
+        let entry = try copyImageFile()
+        history.toggleFavorite(entry.id)
+        let prepared = expectation(description: "deleted paste discarded")
+        history.preparePaste(entry, forFinder: false) { items in
+            XCTAssertTrue(items.isEmpty)
+            prepared.fulfill()
+        }
+        let change = board.changeCount
+        history.delete(entry.id)
+        wait(for: [prepared], timeout: 3)
+        history.refresh()
+        XCTAssertEqual(board.changeCount, change)
+        XCTAssertEqual(history.entries.map(\.id), [retained])
+        XCTAssertEqual(ClipboardHistory(pasteboard: board, directory: directory).entries.map(\.id), [retained])
+    }
+
+    func testDeletionFromChangeCallbackCannotBeUndoneByQueuedWrite() {
+        history.onEntriesChanged = { [weak history] entries in
+            if let first = entries.first { history?.delete(first.id) }
+        }
+        copy("delete immediately")
+        history.stop()
+        XCTAssertTrue(history.entries.isEmpty)
+        XCTAssertTrue(ClipboardHistory(pasteboard: board, directory: directory).entries.isEmpty)
+    }
 }

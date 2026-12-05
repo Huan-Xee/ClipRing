@@ -52,7 +52,7 @@ final class ClipboardSearchIndexTests: XCTestCase {
         index.onUpdate = nil
     }
 
-    private func sampleImage() throws -> Data {
+    private func sampleImage(top: String = "项目会议记录", bottom: String = "ORBIT ENGINE 2048") throws -> Data {
         let context = try XCTUnwrap(CGContext(data: nil, width: 1300, height: 270, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
         context.setFillColor(gray: 1, alpha: 1)
@@ -62,7 +62,7 @@ final class ClipboardSearchIndexTests: XCTestCase {
             NSAttributedString.Key(kCTFontAttributeName as String): font,
             NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 0, alpha: 1)
         ]
-        for (line, y) in [("项目会议记录", 165), ("ORBIT ENGINE 2048", 50)] {
+        for (line, y) in [(top, 165), (bottom, 50)] {
             context.textPosition = CGPoint(x: 40, y: y)
             CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: line, attributes: attributes)), context)
         }
@@ -76,14 +76,36 @@ final class ClipboardSearchIndexTests: XCTestCase {
 
     func testOfflineVisionReadsChineseAndEnglishAndReusesCompletedRecord() throws {
         let index = ClipboardSearchIndex()
-        let image = ClipboardEntry(items: [[Format(type: UTType.png.identifier, data: try sampleImage())]])
+        let image = ClipboardEntry(items: [[Format(type: UTType.png.identifier, data: try sampleImage(), sourceFilename: "screenshot.png")]])
         waitForIndex(index, entries: [image], timeout: 45)
         XCTAssertEqual(index.results(for: "项目会议").first?.entry.id, image.id)
         let result = index.results(for: "engine").first
         XCTAssertEqual(result?.entry.id, image.id)
         XCTAssertTrue(result?.detail.contains("图片文字") == true)
+        let english = try XCTUnwrap(result?.highlightRegions.first)
+        let chinese = try XCTUnwrap(index.results(for: "项目会议").first?.highlightRegions.first)
+        XCTAssertTrue(CGRect(x: 0, y: 0, width: 1, height: 1).contains(english))
+        XCTAssertLessThan(english.midY, chinese.midY)
+        XCTAssertEqual(index.results(for: "orbit ENGINE").first?.highlightRegions, [english])
+        XCTAssertEqual(Set(index.results(for: "engine 项目会议").first?.highlightRegions.map(\.midY) ?? []),
+                       Set([chinese.midY, english.midY]))
+        XCTAssertTrue(try XCTUnwrap(index.results(for: "screenshot").first).highlightRegions.isEmpty)
+        XCTAssertTrue(try XCTUnwrap(index.results(for: "").first).highlightRegions.isEmpty)
         index.update([image])
         XCTAssertFalse(index.isIndexing)
+    }
+
+    func testImageGroupPreviewsTheImageContainingTheMatchedText() throws {
+        let first = try sampleImage(top: "ALPHA", bottom: "BRAVO")
+        let second = try sampleImage(top: "CHARLIE", bottom: "DELTA")
+        let group = ClipboardEntry(items: [first, second].map { [Format(type: UTType.png.identifier, data: $0)] })
+        let index = ClipboardSearchIndex()
+        waitForIndex(index, entries: [group], timeout: 45)
+        let matched = try XCTUnwrap(index.results(for: "DELTA").first)
+        XCTAssertEqual(matched.entry.id, group.id)
+        XCTAssertEqual(matched.previewItemIndex, 1)
+        XCTAssertEqual(matched.highlightRegions.count, 1)
+        XCTAssertLessThan(try XCTUnwrap(matched.highlightRegions.first).midY, 0.5)
     }
 
     func testAsyncSearchPublishesOnlyNewestQueryOnMainAndClearInvalidates() {

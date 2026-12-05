@@ -4,11 +4,13 @@ import XCTest
 
 final class ImageRowTests: XCTestCase {
     private func png(red: Bool) throws -> Data {
-        let context = try XCTUnwrap(CGContext(data: nil, width: 64, height: 40, bitsPerComponent: 8,
-                                              bytesPerRow: 256, space: CGColorSpaceCreateDeviceRGB(),
+        let width = red ? 720 : 480
+        let height = red ? 480 : 720
+        let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                              bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
                                               bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
         context.setFillColor(CGColor(red: red ? 1 : 0, green: 0, blue: red ? 0 : 1, alpha: 1))
-        context.fill(CGRect(x: 0, y: 0, width: 64, height: 40))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         let image = try XCTUnwrap(context.makeImage())
         return try XCTUnwrap(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
     }
@@ -52,6 +54,16 @@ final class ImageRowTests: XCTestCase {
             } while Date() < deadline
             XCTAssertTrue(nameIsVisible, "\(windowTitle) row \(row) did not display \(filenames[row])", file: file, line: line)
             XCTAssertTrue(thumbnailIsCorrect, "\(windowTitle) row \(row) displayed the wrong image", file: file, line: line)
+            let cell = try XCTUnwrap(table.view(atColumn: 0, row: row, makeIfNecessary: false), file: file, line: line)
+            let preview = try XCTUnwrap(descendants(ClipboardThumbnailView.self, in: cell).first, file: file, line: line)
+            XCTAssertGreaterThanOrEqual(preview.bounds.width, 160, file: file, line: line)
+            XCTAssertGreaterThanOrEqual(preview.bounds.height, 104, file: file, line: line)
+            XCTAssertGreaterThanOrEqual(table.rect(ofRow: row).height, preview.bounds.height, file: file, line: line)
+            XCTAssertEqual(preview.imageScaling, .scaleProportionallyUpOrDown, file: file, line: line)
+            let raster = try XCTUnwrap(preview.image?.cgImage(forProposedRect: nil, context: nil, hints: nil), file: file, line: line)
+            XCTAssertGreaterThanOrEqual(max(raster.width, raster.height), 320, file: file, line: line)
+            XCTAssertEqual(Double(raster.width) / Double(raster.height), row.isMultiple(of: 2) ? 1.5 : 2.0 / 3.0,
+                           accuracy: 0.01, file: file, line: line)
         }
     }
 
@@ -68,8 +80,9 @@ final class ImageRowTests: XCTestCase {
             let bytes = offset.isMultiple(of: 2) ? red : blue
             let url = directory.appendingPathComponent(name)
             try bytes.write(to: url)
-            return ClipboardEntry(items: [[.init(type: "public.png", data: bytes),
-                                           .init(type: "public.file-url", data: Data(url.absoluteString.utf8))]])
+            let reference = ClipboardEntry.Representation(type: "public.file-url", data: Data(url.absoluteString.utf8))
+            let formats = offset.isMultiple(of: 2) ? [.init(type: "public.png", data: bytes), reference] : [reference]
+            return ClipboardEntry(items: [formats])
         }
 
         let history = HistoryPanel()
