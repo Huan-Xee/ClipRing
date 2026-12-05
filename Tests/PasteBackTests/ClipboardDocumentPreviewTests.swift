@@ -47,7 +47,7 @@ final class ClipboardDocumentPreviewTests: XCTestCase {
             [.init(type: NSPasteboard.PasteboardType.URL.rawValue, data: second.dataRepresentation)]
         ])
         let items = Preview.items(for: entry)
-        XCTAssertEqual(items.map(\.title), ["第一份 #1.pdf", "PDF 文档", "second.md"])
+        XCTAssertEqual(items.map(\.title), ["第一份 #1.pdf", L("PDF 文档"), "second.md"])
         XCTAssertEqual(items.map(\.source), [.file(first), .pdf(data), .file(second)])
     }
 
@@ -187,7 +187,7 @@ final class ClipboardDocumentPreviewTests: XCTestCase {
             XCTAssertTrue(preview.string.hasPrefix(start))
             XCTAssertGreaterThan(preview.length, 400_000)
             XCTAssertTrue(preview.string.hasSuffix("可在原应用中阅读完整内容。"))
-            XCTAssertTrue(preview.string.contains("仅预览文件的前 1 MiB"))
+            XCTAssertTrue(preview.string.contains(L("仅预览文件的前 1 MiB。可在原应用中阅读完整内容。")))
             XCTAssertFalse(preview.string.contains("�"))
             XCTAssertFalse(preview.string.contains("末尾"))
             XCTAssertFalse(preview.string.contains("😀"))

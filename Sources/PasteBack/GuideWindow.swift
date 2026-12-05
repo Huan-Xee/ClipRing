@@ -6,6 +6,9 @@ final class GuideWindow {
     private let message = NSTextField(wrappingLabelWithString: "")
     private let button = NSButton()
     private let indicator = NSImageView()
+    private var labels: [(NSTextField, String)] = []
+    private let path = NSTextField(labelWithString: "")
+    private let reveal = NSButton()
     private var status: ShortcutStatus?
     private let location: URL
 
@@ -13,7 +16,7 @@ final class GuideWindow {
         action = requestAccess
         let bundle = Bundle.main
         location = bundle.bundleURL.pathExtension == "app" ? bundle.bundleURL : (bundle.executableURL ?? bundle.bundleURL)
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 446, height: 457),
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 482),
                           styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = "PasteBack"
         window.titleVisibility = .hidden
@@ -26,7 +29,7 @@ final class GuideWindow {
         icon.heightAnchor.constraint(equalToConstant: 52).isActive = true
         let title = NSTextField(labelWithString: "PasteBack")
         title.font = .systemFont(ofSize: 24, weight: .semibold)
-        let desc = NSTextField(labelWithString: "在当前光标处，粘贴之前拷贝的内容。")
+        let desc = label("在当前光标处，粘贴之前拷贝的内容。")
         desc.font = .systemFont(ofSize: 12)
         desc.textColor = .secondaryLabelColor
         let titles = NSStackView(views: [title, desc])
@@ -44,7 +47,7 @@ final class GuideWindow {
         steps.columnSpacing = 12
         steps.rowSpacing = 10
         steps.yPlacement = .center
-        let tip = NSTextField(wrappingLabelWithString: "松开 ⌘，按住 V 点 F 搜索。松开 V 后，按 Tab 输入，回车粘贴。\n选中结果时，S 收藏，⌫ 删除，空格预览。\n⌘C 照常复制，短按 ⌘V 照常粘贴。按 Esc 可取消。")
+        let tip = label("松开 ⌘，按住 V 点 F 搜索。松开 V 后，按 Tab 输入，回车粘贴。\n选中结果时，S 收藏，⌫ 删除，空格预览。\n⌘C 照常复制，短按 ⌘V 照常粘贴。按 Esc 可取消。")
         tip.preferredMaxLayoutWidth = 386
         tip.font = .systemFont(ofSize: 12)
         tip.textColor = .secondaryLabelColor
@@ -64,15 +67,15 @@ final class GuideWindow {
         button.keyEquivalent = "\r"
         button.target = self
         button.action = #selector(performAction)
-        let path = NSTextField(labelWithString: location.path)
+        path.stringValue = location.path
         path.font = .systemFont(ofSize: 11)
         path.textColor = .secondaryLabelColor
         path.lineBreakMode = .byTruncatingMiddle
         path.toolTip = location.path
         path.isSelectable = true
         path.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        path.setAccessibilityLabel("当前运行位置")
-        let reveal = NSButton(title: "在访达中显示", target: self, action: #selector(revealApp))
+        reveal.target = self
+        reveal.action = #selector(revealApp)
         reveal.bezelStyle = .rounded
         reveal.controlSize = .small
         reveal.setContentHuggingPriority(.required, for: .horizontal)
@@ -96,6 +99,7 @@ final class GuideWindow {
             state.widthAnchor.constraint(lessThanOrEqualTo: root.widthAnchor),
             locationRow.widthAnchor.constraint(equalTo: root.widthAnchor)
         ])
+        refreshLanguage()
         window.center()
     }
 
@@ -119,10 +123,21 @@ final class GuideWindow {
     }
 
     private func label(_ text: String) -> NSTextField {
-        let field = NSTextField(wrappingLabelWithString: text)
+        let field = NSTextField(wrappingLabelWithString: L(text))
+        labels.append((field, text))
         field.font = .systemFont(ofSize: 13)
         field.preferredMaxLayoutWidth = 322
         return field
+    }
+
+    func refreshLanguage() {
+        for (field, key) in labels { field.stringValue = L(key) }
+        path.setAccessibilityLabel(L("当前运行位置"))
+        reveal.title = L("在访达中显示")
+        if let lastStatus = status {
+            status = nil
+            update(lastStatus)
+        }
     }
 
     func update(_ status: ShortcutStatus) {
@@ -132,16 +147,16 @@ final class GuideWindow {
         switch status {
         case .ready:
             symbol = "checkmark.circle.fill"
-            button.title = "开始使用"
-            message.stringValue = "快捷键已启用。点击「开始使用」，切回要粘贴的应用，再长按 ⌘V。若系统询问是否允许读取剪贴板，请选择允许。"
+            button.title = L("开始使用")
+            message.stringValue = L("快捷键已启用。点击「开始使用」，切回要粘贴的应用，再长按 ⌘V。若系统询问是否允许读取剪贴板，请选择允许。")
         case .reconnecting:
             symbol = "arrow.clockwise.circle"
-            button.title = "立即重试"
-            message.stringValue = "已获得辅助功能权限，快捷键连接中。PasteBack 会每两秒重试。"
+            button.title = L("立即重试")
+            message.stringValue = L("已获得辅助功能权限，快捷键连接中。PasteBack 会每两秒重试。")
         case .needsPermission:
             symbol = "hand.raised.fill"
-            button.title = "打开辅助功能设置…"
-            message.stringValue = "请在「隐私与安全性 → 辅助功能」中启用下方位置的「PasteBack」。"
+            button.title = L("打开辅助功能设置…")
+            message.stringValue = L("请在「隐私与安全性 → 辅助功能」中启用下方位置的「PasteBack」。")
         }
         indicator.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
         indicator.contentTintColor = status == .ready ? .systemGreen : .systemOrange

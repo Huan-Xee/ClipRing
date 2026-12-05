@@ -32,9 +32,9 @@ final class RetentionSettingsViewTests: XCTestCase {
         var changes = 0
         let section = RetentionSettingsView(appearance: settings) { changes += 1 }
         let popup = try XCTUnwrap(views(NSPopUpButton.self, section).first)
-        let apply = try XCTUnwrap(views(NSButton.self, section).first { $0.title == "应用" })
+        let apply = try XCTUnwrap(views(NSButton.self, section).first { $0.title == L("应用") })
         let note = try XCTUnwrap(views(NSTextField.self, section).first { $0.accessibilityIdentifier() == "historyRetentionEffect" })
-        XCTAssertEqual(popup.itemTitles, ["不限时间", "10 分钟", "30 分钟", "1 小时", "12 小时", "1 天", "2 天", "7 天", "其他…"])
+        XCTAssertEqual(popup.itemTitles, ["不限时间", "10 分钟", "30 分钟", "1 小时", "12 小时", "1 天", "2 天", "7 天", "其他…"].map { L($0) })
         XCTAssertEqual(popup.selectedTag(), HistoryRetentionChoice.unlimited.rawValue)
         XCTAssertFalse(apply.isEnabled)
         for choice in HistoryRetentionChoice.allCases {
@@ -44,14 +44,13 @@ final class RetentionSettingsViewTests: XCTestCase {
         }
         stage(.tenMinutes, in: popup)
         XCTAssertTrue(apply.isEnabled)
-        XCTAssertTrue(note.stringValue.contains("立即删除"))
-        XCTAssertTrue(note.stringValue.contains("收藏记录不受"))
+        XCTAssertEqual(note.stringValue, L("应用后，已超过该时长的未收藏记录会立即删除。收藏记录不受此时限影响。"))
         XCTAssertTrue(apply.sendAction(apply.action, to: apply.target))
         XCTAssertEqual(settings.retentionChoice, .tenMinutes)
         XCTAssertEqual(changes, 1)
         XCTAssertFalse(apply.isEnabled)
         stage(.sevenDays, in: popup)
-        XCTAssertFalse(note.stringValue.contains("立即删除"))
+        XCTAssertEqual(note.stringValue, L("未收藏记录会按保留时间自动清理。收藏记录不受此时限影响。"))
         section.reloadSaved()
         XCTAssertEqual(popup.selectedTag(), HistoryRetentionChoice.tenMinutes.rawValue)
         XCTAssertFalse(apply.isEnabled)
@@ -74,7 +73,7 @@ final class RetentionSettingsViewTests: XCTestCase {
         let day = try XCTUnwrap(wheels.first { $0.accessibilityIdentifier() == "historyRetentionDays" })
         let hour = try XCTUnwrap(wheels.first { $0.accessibilityIdentifier() == "historyRetentionHours" })
         let minute = try XCTUnwrap(wheels.first { $0.accessibilityIdentifier() == "historyRetentionMinutes" })
-        let apply = try XCTUnwrap(views(NSButton.self, section).first { $0.title == "应用" })
+        let apply = try XCTUnwrap(views(NSButton.self, section).first { $0.title == L("应用") })
         XCTAssertEqual(day.value, 3)
         try key(18, "1", on: day, in: window)
         try key(19, "2", on: day, in: window)
@@ -110,6 +109,58 @@ final class RetentionSettingsViewTests: XCTestCase {
         XCTAssertFalse(apply.isEnabled)
     }
 
+    func testChangingLanguageKeepsTheCurrentTabAndPendingRetentionEdits() throws {
+        _ = NSApplication.shared
+        let originalLanguage = AppLanguage.selected
+        defer { AppLanguage.selected = originalLanguage }
+        AppLanguage.selected = .simplified
+        let settings = try store()
+        var applyCount = 0
+        let before = Set(NSApp.windows.map(ObjectIdentifier.init))
+        let owner = AppearanceWindow(appearance: settings, onRetentionChange: { applyCount += 1 }) {}
+        defer { withExtendedLifetime(owner) {} }
+        let window = try XCTUnwrap(NSApp.windows.compactMap { $0 as? HoldPracticeWindow }.first { !before.contains(ObjectIdentifier($0)) })
+        let root = try XCTUnwrap(window.contentView)
+        let language = try XCTUnwrap(views(NSPopUpButton.self, root).first { $0.accessibilityIdentifier() == "settingsLanguage" })
+        let tabs = try XCTUnwrap(views(NSTabView.self, root).first)
+        tabs.selectTabViewItem(at: 1)
+        let tab = try XCTUnwrap(tabs.selectedTabViewItem)
+        let scroll = try XCTUnwrap(tab.view as? NSScrollView)
+        let page = try XCTUnwrap(scroll.documentView)
+        let choices = try XCTUnwrap(views(NSPopUpButton.self, page).first)
+        stage(.custom, in: choices)
+        let day = try XCTUnwrap(views(RetentionWheel.self, page).first { $0.accessibilityIdentifier() == "historyRetentionDays" })
+        try key(20, "3", on: day, in: window)
+        try key(18, "1", on: day, in: window)
+        let apply = try XCTUnwrap(views(NSButton.self, page).first { $0.accessibilityIdentifier() == "applyHistoryRetention" })
+        window.setContentSize(NSSize(width: 360, height: 235))
+        root.layoutSubtreeIfNeeded()
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: 30))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        let origin = scroll.contentView.bounds.origin
+        XCTAssertGreaterThan(origin.y, 0)
+        let frame = window.frame
+        for (option, title, unit, button) in [(AppLanguage.english, "Settings", "Days", "Apply"),
+                                              (.traditional, "設定", "天", "套用"),
+                                              (.simplified, "设置", "天", "应用")] {
+            language.selectItem(at: language.indexOfItem(withRepresentedObject: option.rawValue))
+            XCTAssertTrue(language.sendAction(language.action, to: language.target))
+            XCTAssertEqual(AppLanguage.selected, option)
+            XCTAssertEqual(window.title, title)
+            XCTAssertTrue(tabs.selectedTabViewItem === tab)
+            root.layoutSubtreeIfNeeded()
+            XCTAssertEqual(window.frame, frame)
+            XCTAssertEqual(scroll.contentView.bounds.origin, origin)
+            XCTAssertEqual(choices.selectedTag(), HistoryRetentionChoice.custom.rawValue)
+            XCTAssertEqual(day.accessibilityLabel(), unit)
+            XCTAssertEqual(day.value, 31)
+            XCTAssertEqual(apply.title, button)
+            XCTAssertTrue(apply.isEnabled)
+            XCTAssertEqual(settings.retentionChoice, .unlimited)
+            XCTAssertEqual(applyCount, 0)
+        }
+    }
+
     func testSmallWindowScrollsEachTabAndKeepsPracticeOnAppearanceTab() throws {
         _ = NSApplication.shared
         let settings = try store()
@@ -118,8 +169,8 @@ final class RetentionSettingsViewTests: XCTestCase {
         let owner = AppearanceWindow(appearance: settings, onRetentionChange: { retentionUpdates += 1 }) { appearanceUpdates += 1 }
         defer { withExtendedLifetime(owner) {} }
         let window = try XCTUnwrap(NSApp.windows.compactMap { $0 as? HoldPracticeWindow }.first { !before.contains(ObjectIdentifier($0)) })
-        let tabs = try XCTUnwrap(window.contentView as? NSTabView)
-        XCTAssertEqual(tabs.tabViewItems.map(\.label), ["外观与快捷键", "历史记录"])
+        let tabs = try XCTUnwrap(views(NSTabView.self, try XCTUnwrap(window.contentView)).first)
+        XCTAssertEqual(tabs.tabViewItems.map(\.label), [L("外观与快捷键"), L("历史记录")])
         XCTAssertNotNil(window.practice)
         tabs.layoutSubtreeIfNeeded()
         let practice = try XCTUnwrap(window.practice)
@@ -131,7 +182,7 @@ final class RetentionSettingsViewTests: XCTestCase {
         tabs.layoutSubtreeIfNeeded()
         let generalScroll = try XCTUnwrap(tabs.tabViewItems[0].view as? NSScrollView)
         let general = try XCTUnwrap(generalScroll.documentView)
-        let reset = try XCTUnwrap(views(NSButton.self, general).first { $0.title == "恢复默认值" })
+        let reset = try XCTUnwrap(views(NSButton.self, general).first { $0.title == L("恢复默认值") })
         XCTAssertGreaterThan(general.bounds.height, generalScroll.contentView.bounds.height)
         _ = reset.scrollToVisible(reset.bounds)
         XCTAssertFalse(reset.visibleRect.isEmpty)
@@ -142,7 +193,7 @@ final class RetentionSettingsViewTests: XCTestCase {
         let popup = try XCTUnwrap(views(NSPopUpButton.self, history).first)
         stage(.custom, in: popup)
         tabs.layoutSubtreeIfNeeded()
-        let apply = try XCTUnwrap(views(NSButton.self, history).first { $0.title == "应用" })
+        let apply = try XCTUnwrap(views(NSButton.self, history).first { $0.title == L("应用") })
         _ = apply.scrollToVisible(apply.bounds)
         XCTAssertFalse(apply.visibleRect.isEmpty)
         let applyFrame = apply.convert(apply.bounds, to: history)

@@ -16,7 +16,7 @@ final class SearchFilterTests: XCTestCase {
         panel.show()
         let entry = ClipboardEntry(items: [[.init(type: NSPasteboard.PasteboardType.string.rawValue, data: Data("试读".utf8))]])
         panel.update(results: [.init(entry: entry, detail: entry.subtitle)], isIndexing: true)
-        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "搜索剪贴板历史" && $0.isVisible })
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == L("搜索剪贴板历史") && $0.isVisible })
         let table = try XCTUnwrap(view(NSTableView.self, in: try XCTUnwrap(window.contentView)))
         func press(_ code: UInt16, _ character: String) throws {
             let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
@@ -26,10 +26,10 @@ final class SearchFilterTests: XCTestCase {
         }
         try press(49, " ")
         let visible = expectation(for: NSPredicate { _, _ in
-            NSApp.windows.contains { $0.title == "全文预览" && $0.isVisible }
+            NSApp.windows.contains { $0.title == L("全文预览") && $0.isVisible }
         }, evaluatedWith: nil)
         wait(for: [visible], timeout: 3)
-        let preview = try XCTUnwrap(NSApp.windows.first { $0.title == "全文预览" && $0.isVisible })
+        let preview = try XCTUnwrap(NSApp.windows.first { $0.title == L("全文预览") && $0.isVisible })
         panel.removeUnavailableEntries([])
         XCTAssertEqual(table.numberOfRows, 0)
         XCTAssertFalse(preview.isVisible)
@@ -56,7 +56,7 @@ final class SearchFilterTests: XCTestCase {
         defer { panel.hide() }
         panel.show()
         panel.update(results: hits(history), isIndexing: false, allEntries: history)
-        let root = try XCTUnwrap(NSApp.windows.first { $0.title == "搜索剪贴板历史" && $0.isVisible }?.contentView)
+        let root = try XCTUnwrap(NSApp.windows.first { $0.title == L("搜索剪贴板历史") && $0.isVisible }?.contentView)
         let kinds = try XCTUnwrap(view(NSPopUpButton.self, in: root, identifier: "historyTypeFilter"))
         let sources = try XCTUnwrap(view(NSPopUpButton.self, in: root, identifier: "historySourceFilter"))
         let scopes = try XCTUnwrap(view(NSSegmentedControl.self, in: root))
@@ -68,9 +68,9 @@ final class SearchFilterTests: XCTestCase {
         }
         choose(sources, "Finder")
         XCTAssertEqual(table.numberOfRows, 3)
-        choose(kinds, "图片")
+        choose(kinds, L("图片"))
         XCTAssertEqual(table.numberOfRows, 1)
-        choose(kinds, "文件")
+        choose(kinds, L("文件"))
         XCTAssertEqual(table.numberOfRows, 2)
         scopes.selectedSegment = 1
         XCTAssertTrue(scopes.sendAction(scopes.action, to: scopes.target))
@@ -83,20 +83,20 @@ final class SearchFilterTests: XCTestCase {
         XCTAssertEqual(table.numberOfRows, 1)
         scopes.selectedSegment = 0
         XCTAssertTrue(scopes.sendAction(scopes.action, to: scopes.target))
-        choose(kinds, "文字")
+        choose(kinds, L("文字"))
         choose(sources, "备忘录")
         XCTAssertEqual(table.numberOfRows, 1)
-        choose(sources, "来源未知")
+        choose(sources, L("来源未知"))
         panel.update(results: hits(history), isIndexing: false, allEntries: history)
         XCTAssertEqual(table.numberOfRows, 1)
         panel.update(results: hits([note]), isIndexing: false, allEntries: [note])
-        XCTAssertEqual(sources.selectedItem?.title, "来源未知")
+        XCTAssertEqual(sources.selectedItem?.title, L("来源未知"))
         XCTAssertEqual(table.numberOfRows, 0)
         panel.hide()
         panel.show()
         panel.update(results: hits([note]), isIndexing: false, allEntries: [note])
-        XCTAssertEqual(kinds.selectedItem?.title, "全部类型")
-        XCTAssertEqual(sources.selectedItem?.title, "全部来源")
+        XCTAssertEqual(kinds.selectedItem?.title, L("全部类型"))
+        XCTAssertEqual(sources.selectedItem?.title, L("全部来源"))
         XCTAssertEqual(table.numberOfRows, 1)
     }
 }

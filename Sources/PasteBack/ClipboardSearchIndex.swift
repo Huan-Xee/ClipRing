@@ -31,8 +31,8 @@ private struct SearchField {
         let end = min(value.length, max(start + 100, match.location + min(match.length, 100)))
         let range = value.rangeOfComposedCharacterSequences(for: NSRange(location: start, length: end - start))
         let fragment = value.substring(with: range).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
-        let prefix = kind == .ocr ? "图片文字 · " : ""
-        return prefix + (range.location > 0 ? "…" : "") + fragment + (NSMaxRange(range) < value.length ? "…" : "")
+        let snippet = (range.location > 0 ? "…" : "") + fragment + (NSMaxRange(range) < value.length ? "…" : "")
+        return kind == .ocr ? L("图片文字 · %@", snippet) : snippet
     }
 }
 

@@ -81,7 +81,7 @@ final class ClipboardSearchIndexTests: XCTestCase {
         XCTAssertEqual(index.results(for: "项目会议").first?.entry.id, image.id)
         let result = index.results(for: "engine").first
         XCTAssertEqual(result?.entry.id, image.id)
-        XCTAssertTrue(result?.detail.contains("图片文字") == true)
+        XCTAssertTrue(result?.detail.hasPrefix(L("图片文字 · %@", "")) == true)
         let english = try XCTUnwrap(result?.highlightRegions.first)
         let chinese = try XCTUnwrap(index.results(for: "项目会议").first?.highlightRegions.first)
         XCTAssertTrue(CGRect(x: 0, y: 0, width: 1, height: 1).contains(english))

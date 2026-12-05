@@ -95,7 +95,7 @@ final class ClipboardHistoryTests: XCTestCase {
         history.stop()
         let loaded = ClipboardHistory(pasteboard: board, directory: directory)
         let entry = try XCTUnwrap(loaded.entries.first)
-        XCTAssertEqual(entry.title, "图片")
+        XCTAssertEqual(entry.title, L("图片"))
         board.clearContents()
         XCTAssertTrue(board.setData(Data(repeating: 0x61, count: ClipboardHistory.singleByteLimit + 1),
                                     forType: .string))
@@ -257,5 +257,49 @@ final class ClipboardHistoryTests: XCTestCase {
         history.stop()
         XCTAssertTrue(history.entries.isEmpty)
         XCTAssertTrue(ClipboardHistory(pasteboard: board, directory: directory).entries.isEmpty)
+    }
+}
+
+final class ClipboardEntryLocalizationTests: XCTestCase {
+    func testLegacyFavoriteAndRealNamesFollowTheirOwnLanguage() throws {
+        let previous = AppLanguage.selected
+        defer { AppLanguage.selected = previous }
+        AppLanguage.selected = .simplified
+
+        let id = UUID(), date = Date(timeIntervalSince1970: 1234)
+        let fileData = ["文件", "B"].map { Data(URL(fileURLWithPath: "/example/" + $0).absoluteString.utf8) }
+        let legacy: [String: Any] = [
+            "id": id.uuidString, "date": date, "isFavorite": true, "symbolName": "doc.on.doc",
+            "title": "文件 等 2 个文件", "subtitle": "2 个文件",
+            "items": fileData.map { [["type": "public.file-url", "data": $0]] },
+            "source": ["bundleIdentifier": "org.example.test", "displayName": "图片", "attribution": "declared"]
+        ]
+        let original = try PropertyListSerialization.data(fromPropertyList: legacy, format: .binary, options: 0)
+        let favorite = try PropertyListDecoder().decode(ClipboardEntry.self, from: original)
+        let literal = ClipboardEntry(items: [[.init(type: NSPasteboard.PasteboardType.string.rawValue,
+                                                      data: Data("空白文本".utf8))]])
+        let blank = ClipboardEntry(items: [[.init(type: NSPasteboard.PasteboardType.string.rawValue, data: Data("  ".utf8))]])
+        let pdf = ClipboardEntry(items: [[.init(type: NSPasteboard.PasteboardType.pdf.rawValue, data: Data(count: 12))]])
+        XCTAssertEqual(favorite.title, "文件 等 2 个文件")
+        XCTAssertEqual(blank.title, literal.title)
+
+        AppLanguage.selected = .english
+        XCTAssertEqual(favorite.title, "文件 and others (2 files)")
+        XCTAssertEqual(favorite.subtitle, "2 files")
+        XCTAssertEqual(favorite.source?.displayName, "图片")
+        XCTAssertEqual(favorite.id, id)
+        XCTAssertEqual(favorite.date, date)
+        XCTAssertTrue(favorite.isFavorite)
+        XCTAssertEqual(favorite.items.compactMap { $0.first?.data }, fileData)
+        XCTAssertEqual(blank.title, "Blank text")
+        XCTAssertEqual(literal.title, "空白文本")
+        XCTAssertEqual(pdf.title, "PDF document")
+        XCTAssertEqual(pdf.subtitle, Int64(12).formatted(.byteCount(style: .file).locale(Locale(identifier: "en"))))
+
+        AppLanguage.selected = .traditional
+        XCTAssertEqual(favorite.title, "文件 等 2 個檔案")
+        XCTAssertEqual(blank.title, "空白文字")
+        XCTAssertEqual(literal.title, "空白文本")
+        XCTAssertEqual(pdf.title, "PDF 文件")
     }
 }

@@ -5,6 +5,7 @@ import Carbon.HIToolbox
 final class RetentionWheel: NSControl {
     private let range: ClosedRange<Int>
     private let unit: String
+    let caption = NSTextField(labelWithString: "")
     private let rowHeight: CGFloat = 23
     private var position: CGFloat = 0
     private var dragOrigin: (y: CGFloat, position: CGFloat)?
@@ -19,14 +20,19 @@ final class RetentionWheel: NSControl {
         self.unit = unit
         super.init(frame: .zero)
         focusRingType = .exterior
-        toolTip = "滚动或拖动选择，也可点击后用方向键或输入数字。"
         setAccessibilityElement(true)
         setAccessibilityRole(.incrementor)
-        setAccessibilityLabel(unit)
+        refreshLanguage()
         setAccessibilityIdentifier(id)
         setAccessibilityMinValue(NSNumber(value: 0))
         setAccessibilityMaxValue(NSNumber(value: maximum))
         setAccessibilityValue(NSNumber(value: 0))
+    }
+
+    func refreshLanguage() {
+        caption.stringValue = L(unit)
+        setAccessibilityLabel(caption.stringValue)
+        toolTip = L("滚动或拖动选择，也可点击后用方向键或输入数字。")
     }
 
     required init?(coder: NSCoder) { nil }
@@ -162,13 +168,14 @@ final class RetentionSettingsView: NSView {
     private let minutes = RetentionWheel(maximum: 59, unit: "分钟", id: "historyRetentionMinutes")
     private let customEditor = NSStackView()
     private let note = NSTextField(wrappingLabelWithString: "")
-    private let apply = NSButton(title: "应用", target: nil, action: nil)
+    private let title = NSTextField(labelWithString: "")
+    private let hint = NSTextField(wrappingLabelWithString: "")
+    private let apply = NSButton(title: "", target: nil, action: nil)
 
     init(appearance: HistoryAppearance, onApply: @escaping () -> Void) {
         self.settings = appearance
         self.onApply = onApply
         super.init(frame: .zero)
-        let title = NSTextField(labelWithString: "历史记录保留时间")
         title.font = .systemFont(ofSize: 15, weight: .semibold)
         for choice in HistoryRetentionChoice.allCases {
             choices.addItem(withTitle: choice.title)
@@ -176,21 +183,18 @@ final class RetentionSettingsView: NSView {
         }
         choices.target = self
         choices.action = #selector(choiceChanged)
-        choices.setAccessibilityLabel("历史记录保留时间")
         choices.setAccessibilityIdentifier("historyRetentionChoice")
         let wheels = NSStackView()
         wheels.alignment = .top
         wheels.spacing = 12
-        for (wheel, unit) in [(days, "天"), (hours, "小时"), (minutes, "分钟")] {
-            let label = NSTextField(labelWithString: unit)
-            label.font = .systemFont(ofSize: 12, weight: .medium)
-            let column = NSStackView(views: [label, wheel])
+        for wheel in [days, hours, minutes] {
+            wheel.caption.font = .systemFont(ofSize: 12, weight: .medium)
+            let column = NSStackView(views: [wheel.caption, wheel])
             column.orientation = .vertical
             column.spacing = 5
             wheels.addArrangedSubview(column)
             wheel.didChange = { [weak self] in self?.refresh() }
         }
-        let hint = NSTextField(labelWithString: "滚动或拖动调整时间，也可点击后直接输入数字。")
         hint.font = .systemFont(ofSize: 11)
         hint.textColor = .secondaryLabelColor
         customEditor.orientation = .vertical
@@ -217,9 +221,11 @@ final class RetentionSettingsView: NSView {
             stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -20),
             stack.topAnchor.constraint(equalTo: topAnchor, constant: 18),
             note.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            hint.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor),
             choices.widthAnchor.constraint(greaterThanOrEqualToConstant: 138)
         ])
         reloadSaved()
+        refreshLanguage()
     }
 
     required init?(coder: NSCoder) { nil }
@@ -230,6 +236,20 @@ final class RetentionSettingsView: NSView {
         guard enclosingScrollView?.documentView === self else { return }
         let height = ceil(apply.convert(apply.bounds, to: self).maxY) + 20
         if frame.height != height { setFrameSize(NSSize(width: frame.width, height: height)) }
+    }
+
+    func refreshLanguage() {
+        title.stringValue = L("历史记录保留时间")
+        choices.setAccessibilityLabel(title.stringValue)
+        for choice in HistoryRetentionChoice.allCases {
+            choices.menu?.item(withTag: choice.rawValue)?.title = choice.title
+        }
+        choices.synchronizeTitleAndSelectedItem()
+        for wheel in [days, hours, minutes] { wheel.refreshLanguage() }
+        hint.stringValue = L("滚动或拖动调整时间，也可点击后直接输入数字。")
+        apply.title = L("应用")
+        refresh()
+        needsLayout = true
     }
 
     func reloadSaved() {
@@ -254,13 +274,13 @@ final class RetentionSettingsView: NSView {
         apply.isEnabled = changed && !invalid
         let proposed = selection == .custom ? customMinutes : selection.rawValue
         if invalid {
-            note.stringValue = "保留时间至少为 1 分钟。"
+            note.stringValue = L("保留时间至少为 1 分钟。")
         } else if selection == .unlimited {
-            note.stringValue = "历史记录不会因存放时间而清理。"
+            note.stringValue = L("历史记录不会因存放时间而清理。")
         } else if Double(proposed * 60) < (settings.retentionDuration ?? .infinity) {
-            note.stringValue = "应用后，已超过该时长的未收藏记录会立即删除。收藏记录不受此时限影响。"
+            note.stringValue = L("应用后，已超过该时长的未收藏记录会立即删除。收藏记录不受此时限影响。")
         } else {
-            note.stringValue = "未收藏记录会按保留时间自动清理。收藏记录不受此时限影响。"
+            note.stringValue = L("未收藏记录会按保留时间自动清理。收藏记录不受此时限影响。")
         }
     }
 

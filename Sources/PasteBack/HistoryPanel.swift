@@ -69,8 +69,8 @@ private final class EntryCell: NSTableCellView {
         title.textColor = selected ? .alternateSelectedControlTextColor : .labelColor
         detail.textColor = secondary
         timestamp.textColor = secondary
-        let labels = [entry.title, entry.subtitle, time] + (entry.isFavorite ? ["已收藏"] : [])
-        setAccessibilityLabel(labels.joined(separator: "，"))
+        let labels = [entry.title, entry.subtitle, time] + (entry.isFavorite ? [L("已收藏")] : [])
+        setAccessibilityLabel(labels.joined(separator: L("，")))
     }
 }
 
@@ -90,20 +90,22 @@ final class HistoryPanel: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     private var selectedIndex = -1
     private var anchor = NSPoint.zero
     var presentationFrame: NSRect? { window.isVisible ? window.frame : nil }
-    private static let time: DateFormatter = {
+    private let time: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
+        formatter.locale = AppLanguage.currentLocale
+        formatter.setLocalizedDateFormatFromTemplate("jm")
         return formatter
     }()
-    private static let day: DateFormatter = {
+    private let day: DateFormatter = {
         let formatter = DateFormatter()
+        formatter.locale = AppLanguage.currentLocale
         formatter.setLocalizedDateFormatFromTemplate("MMMd")
         return formatter
     }()
 
     override init() {
         super.init()
-        window.title = "剪贴板历史"
+        window.title = L("剪贴板历史")
         window.level = .popUpMenu
         window.isFloatingPanel = true
         window.hidesOnDeactivate = false
@@ -121,7 +123,7 @@ final class HistoryPanel: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         background.autoresizingMask = [.width, .height]
         surface.addSubview(background)
 
-        let heading = NSTextField(labelWithString: "剪贴板历史")
+        let heading = NSTextField(labelWithString: L("剪贴板历史"))
         heading.font = .systemFont(ofSize: 17, weight: .semibold)
         counter.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
         counter.textColor = .secondaryLabelColor
@@ -143,23 +145,23 @@ final class HistoryPanel: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         table.selectionHighlightStyle = .regular
         table.delegate = self
         table.dataSource = self
-        table.setAccessibilityLabel("最近拷贝的记录")
+        table.setAccessibilityLabel(L("最近拷贝的记录"))
         scroll.drawsBackground = false
         scroll.hasHorizontalScroller = false
         scroll.hasVerticalScroller = false
         scroll.documentView = table
 
         footerLine.boxType = .separator
-        for view in [hint("⌘", "切换"), hint("V", "松开粘贴"), hint("F", "松开 ⌘ 后搜索"), NSView(), hint("esc", "取消")] {
+        for view in [hint("⌘", L("切换")), hint("V", L("松开粘贴")), hint("F", L("松开 ⌘ 后搜索")), NSView(), hint("esc", L("取消"))] {
             footer.addArrangedSubview(view)
         }
         footer.orientation = .horizontal
-        footer.spacing = 14
+        footer.spacing = 10
         footer.alignment = .centerY
 
-        let emptyTitle = NSTextField(labelWithString: "还没有拷贝记录")
+        let emptyTitle = NSTextField(labelWithString: L("还没有拷贝记录"))
         emptyTitle.font = .systemFont(ofSize: 15, weight: .medium)
-        let emptyHint = NSTextField(labelWithString: "先用 ⌘C 拷贝一段内容，再长按 ⌘V 查看。")
+        let emptyHint = NSTextField(labelWithString: L("先用 ⌘C 拷贝一段内容，再长按 ⌘V 查看。"))
         emptyHint.font = .systemFont(ofSize: 12)
         emptyHint.textColor = .secondaryLabelColor
         emptyState.orientation = .vertical
@@ -276,7 +278,7 @@ final class HistoryPanel: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         }
         window.orderFrontRegardless()
         if entries.isEmpty {
-            announce("还没有拷贝记录。请先用 Command C 拷贝内容，再长按 Command V 查看。")
+            announce(L("还没有拷贝记录。请先用 Command C 拷贝内容，再长按 Command V 查看。"))
         } else {
             select(min(max(0, selected), entries.count - 1))
         }
@@ -295,7 +297,7 @@ final class HistoryPanel: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         }
         counter.stringValue = "\(index + 1) / \(entries.count)"
         preview.select(entry: entries[index], beside: window.frame, on: window.screen)
-        announce("第 \(index + 1) 项，\(entries[index].title)")
+        announce(L("第 %ld 项，%@", index + 1, entries[index].title))
     }
 
     private func announce(_ message: String) {
@@ -336,7 +338,7 @@ final class HistoryPanel: NSObject, NSTableViewDataSource, NSTableViewDelegate {
 
     private func configure(_ cell: EntryCell, at index: Int) {
         let entry = entries[index]
-        let formatter = Calendar.current.isDateInToday(entry.date) ? Self.time : Self.day
+        let formatter = Calendar.current.isDateInToday(entry.date) ? time : day
         cell.configure(entry, time: formatter.string(from: entry.date), selected: index == selectedIndex, thumbnails: thumbnails)
     }
 }

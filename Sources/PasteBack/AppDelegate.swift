@@ -24,23 +24,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }) { [weak self] in
         self?.applyPanelAppearance()
     }
-    private lazy var searchPanel: SearchPanel = SearchPanel(
-        onQuery: { [weak self] query in
-            guard let self, self.searchQuery != nil else { return }
-            if self.searchQuery != query {
-                self.searchPanel.update(results: [], isIndexing: true, allEntries: self.history.entries)
-            }
-            self.searchQuery = query
-            self.refreshSearchResults()
-        },
-        onSubmit: { [weak self] selected in
-            guard let self else { return }
-            self.finishSelection(self.history.entries.first { $0.id == selected.id })
-        },
-        onCancel: { [weak self] in self?.dismissHistory() },
-        onToggleFavorite: { [weak self] id in self?.history.toggleFavorite(id) },
-        onDelete: { [weak self] id in self?.history.delete(id) }
-    )
+    private lazy var searchPanel: SearchPanel = makeSearchPanel()
+
+    private func makeSearchPanel() -> SearchPanel {
+        SearchPanel(
+            onQuery: { [weak self] query in
+                guard let self, self.searchQuery != nil else { return }
+                if self.searchQuery != query {
+                    self.searchPanel.update(results: [], isIndexing: true, allEntries: self.history.entries)
+                }
+                self.searchQuery = query
+                self.refreshSearchResults()
+            },
+            onSubmit: { [weak self] selected in
+                guard let self else { return }
+                self.finishSelection(self.history.entries.first { $0.id == selected.id })
+            },
+            onCancel: { [weak self] in self?.dismissHistory() },
+            onToggleFavorite: { [weak self] id in self?.history.toggleFavorite(id) },
+            onDelete: { [weak self] id in self?.history.delete(id) }
+        )
+    }
     private lazy var guide = GuideWindow { [weak self] in self?.requestAccess() ?? false }
     private lazy var monitor = GestureMonitor(
         onOpen: { [weak self] in self?.openHistory() ?? false },
@@ -65,7 +69,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var focusSession = UUID()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem.button?.image = makeMenuBarIcon()
         installMenu()
+        NotificationCenter.default.addObserver(self, selector: #selector(changeLanguage),
+                                               name: .pasteBackLanguageChanged, object: nil)
         searchIndex.onUpdate = { [weak self] in self?.refreshSearchResults() }
         history.onEntriesChanged = { [weak self] entries in self?.historyChanged(entries) }
         searchIndex.update(history.entries)
@@ -83,9 +91,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func installMenu() {
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = makeMenuBarIcon()
-        statusItem.button?.toolTip = "PasteBack · 长按 ⌘V 查看历史"
+        statusItem.menu?.removeAllItems()
+        statusItem.button?.toolTip = L("PasteBack · 长按 ⌘V 查看历史")
         let menu = NSMenu()
         menu.autoenablesItems = false
         menu.delegate = self
@@ -94,25 +101,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(stateItem)
         menu.addItem(countItem)
         menu.addItem(.separator())
-        menu.addItem(withTitle: "设置…", action: #selector(showAppearance), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "使用说明与权限…", action: #selector(showGuide), keyEquivalent: "").target = self
-        eraseItem.title = "清空历史记录…"
+        menu.addItem(withTitle: L("设置…"), action: #selector(showAppearance), keyEquivalent: "").target = self
+        menu.addItem(withTitle: L("使用说明与权限…"), action: #selector(showGuide), keyEquivalent: "").target = self
+        eraseItem.title = L("清空历史记录…")
         eraseItem.action = #selector(clearHistory)
         eraseItem.target = self
         menu.addItem(eraseItem)
         menu.addItem(.separator())
-        menu.addItem(withTitle: "退出 PasteBack", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
+        menu.addItem(withTitle: L("退出 PasteBack"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
         statusItem.menu = menu
+    }
+
+    @objc private func changeLanguage() {
+        if target != nil {
+            monitor.cancelGesture()
+            dismissHistory()
+        }
+        panel = HistoryPanel()
+        searchPanel = makeSearchPanel()
+        guide.refreshLanguage()
+        installMenu()
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         history.applyRetentionPolicy()
         switch updatePermission() {
         case .ready: stateItem.title = "PasteBack"
-        case .needsPermission: stateItem.title = "PasteBack · 等待辅助功能授权"
-        case .reconnecting: stateItem.title = "PasteBack · 快捷键正在重连"
+        case .needsPermission: stateItem.title = L("PasteBack · 等待辅助功能授权")
+        case .reconnecting: stateItem.title = L("PasteBack · 快捷键正在重连")
         }
-        countItem.title = "已保存 \(history.entries.count) 条记录"
+        countItem.title = L("已保存 %ld 条记录", history.entries.count)
         eraseItem.isEnabled = !history.entries.isEmpty
     }
 
@@ -163,12 +181,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         monitor.cancelGesture()
         if searchQuery != nil { dismissHistory() }
         let alert = NSAlert()
-        alert.messageText = "清空全部 \(history.entries.count) 条历史记录？"
+        alert.messageText = L("清空全部 %ld 条历史记录？", history.entries.count)
         alert.informativeText = history.entries.contains(where: \.isFavorite)
-            ? "这也会删除收藏的记录。清空后无法恢复。系统剪贴板仍会保留当前内容。"
-            : "清空后无法恢复。系统剪贴板仍会保留当前内容。"
-        alert.addButton(withTitle: "取消")
-        let erase = alert.addButton(withTitle: "清空记录")
+            ? L("这也会删除收藏的记录。清空后无法恢复。系统剪贴板仍会保留当前内容。")
+            : L("清空后无法恢复。系统剪贴板仍会保留当前内容。")
+        alert.addButton(withTitle: L("取消"))
+        let erase = alert.addButton(withTitle: L("清空记录"))
         erase.hasDestructiveAction = true
         NSApp.activate(ignoringOtherApps: true)
         if alert.runModal() == .alertSecondButtonReturn { history.clear() }
@@ -209,7 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func historyChanged(_ entries: [ClipboardEntry]) {
-        countItem.title = "已保存 \(entries.count) 条记录"
+        countItem.title = L("已保存 %ld 条记录", entries.count)
         eraseItem.isEnabled = !entries.isEmpty
         if target != nil {
             let live = Set(entries.map(\.id))
@@ -318,6 +336,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         permissionTimer?.invalidate()
+        NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         monitor.stop()
         history.stop()

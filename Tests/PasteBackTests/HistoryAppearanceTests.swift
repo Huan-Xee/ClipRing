@@ -80,7 +80,7 @@ final class HistoryAppearanceTests: XCTestCase {
         defer { panel.hide() }
         panel.show(entries: entries, selected: 1)
 
-        let window = try XCTUnwrap(NSApp.windows.first { $0.isVisible && $0.title == "剪贴板历史" })
+        let window = try XCTUnwrap(NSApp.windows.first { $0.isVisible && $0.title == L("剪贴板历史") })
         let content = try XCTUnwrap(window.contentView)
         content.layoutSubtreeIfNeeded()
         let glass = try XCTUnwrap(views(HistoryGlassBackground.self, in: content).first)
@@ -134,7 +134,7 @@ final class HistoryAppearanceTests: XCTestCase {
         XCTAssertEqual(slider.integerValue, 21)
         XCTAssertTrue(slider.isContinuous)
         XCTAssertEqual(toggle.state, .off)
-        XCTAssertEqual(toggle.accessibilityLabel(), "毛玻璃")
+        XCTAssertEqual(toggle.accessibilityLabel(), L("毛玻璃"))
         toggle.state = .on
         XCTAssertTrue(toggle.sendAction(toggle.action, to: toggle.target))
         XCTAssertEqual(frostedChanges.last, true)

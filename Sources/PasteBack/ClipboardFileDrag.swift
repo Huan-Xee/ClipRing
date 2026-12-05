@@ -90,7 +90,7 @@ final class ClipboardFileDrag {
         var stem = ClipboardImage.imageFilename(candidate).map { ($0 as NSString).deletingPathExtension } ?? ""
         stem = stem.replacingOccurrences(of: ":", with: "-").trimmingCharacters(in: CharacterSet(charactersIn: ". "))
         while stem.utf8.count > 216 { stem.removeLast() }
-        if stem.isEmpty { stem = "截图-" + UUID().uuidString }
+        if stem.isEmpty { stem = L("截图-%@", UUID().uuidString) }
         var suffix = 1
         var target = directory.appendingPathComponent(stem + ".png")
         while FileManager.default.fileExists(atPath: target.path) {

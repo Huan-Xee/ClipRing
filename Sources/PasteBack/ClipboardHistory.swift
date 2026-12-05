@@ -19,8 +19,10 @@ struct ClipboardEntry: Codable, Identifiable {
 
     let id: UUID
     let date: Date
-    let title: String
-    let subtitle: String
+    private let titleLabel: Label
+    private let subtitleLabel: Label
+    var title: String { titleLabel.display }
+    var subtitle: String { subtitleLabel.display }
     let symbolName: String
     let items: [[Representation]]
     let source: ClipboardSource?
@@ -28,6 +30,37 @@ struct ClipboardEntry: Codable, Identifiable {
     fileprivate(set) var isFavorite: Bool
 
     var byteCount: Int { items.reduce(0) { $0 + $1.reduce(0) { $0 + $1.data.count } } }
+
+    // Keep captured content separate from interface labels. Existing entries can
+    // change language without parsing their bitmap or rewriting their payload.
+    private enum Label {
+        case verbatim(String)
+        case interface(String)
+        case images(name: String?, count: Int)
+        case files(name: String?, count: Int)
+        case size(bytes: Int, width: Int?, height: Int?)
+
+        var display: String {
+            switch self {
+            case .verbatim(let value): return value
+            case .interface(let key): return L(key)
+            case let .images(name, count):
+                if count == 1 { return name ?? L("图片") }
+                if let name { return L("%@ 等 %lld 张图片", name, Int64(count)) }
+                return L("%lld 张图片", Int64(count))
+            case let .files(name, count):
+                if count == 1 { return name ?? L("文件") }
+                if let name { return L("%@ 等 %lld 个文件", name, Int64(count)) }
+                return L("%lld 个文件", Int64(count))
+            case let .size(bytes, width, height):
+                let size = Int64(bytes).formatted(.byteCount(style: .file).locale(AppLanguage.currentLocale))
+                if let width, let height {
+                    return L("%lld × %lld · %@", Int64(width), Int64(height), size)
+                }
+                return size
+            }
+        }
+    }
 
     private static func kind(of items: [[Representation]], symbolName: String) -> ContentKind {
         if symbolName == "photo" { return .image }
@@ -52,15 +85,30 @@ struct ClipboardEntry: Codable, Identifiable {
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        id = try values.decode(UUID.self, forKey: .id)
-        date = try values.decode(Date.self, forKey: .date)
-        title = try values.decode(String.self, forKey: .title)
-        subtitle = try values.decode(String.self, forKey: .subtitle)
-        symbolName = try values.decode(String.self, forKey: .symbolName)
-        items = try values.decode([[Representation]].self, forKey: .items)
-        isFavorite = try values.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false
-        source = try? values.decode(ClipboardSource.self, forKey: .source)
-        contentKind = Self.kind(of: items, symbolName: symbolName)
+        var items = try values.decode([[Representation]].self, forKey: .items)
+        // Older snapshots sometimes kept a real image filename only in the title.
+        if items.count == 1, ClipboardImage.displayName(items[0]) == nil,
+           let savedName = ClipboardImage.imageFilename(try values.decodeIfPresent(String.self, forKey: .title)),
+           ClipboardImage.bitmap(items[0]) != nil || ClipboardImage.fileReference(items[0]) != nil {
+            items[0] = ClipboardImage.savingName(savedName, in: items[0])
+        }
+        self.init(items: items, date: try values.decode(Date.self, forKey: .date),
+                  id: try values.decode(UUID.self, forKey: .id),
+                  isFavorite: try values.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false,
+                  source: try? values.decode(ClipboardSource.self, forKey: .source))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(id, forKey: .id)
+        try values.encode(date, forKey: .date)
+        try values.encode(items, forKey: .items)
+        try values.encode(isFavorite, forKey: .isFavorite)
+        try values.encodeIfPresent(source, forKey: .source)
+        // Retain the established plist shape for older versions of PasteBack.
+        try values.encode(title, forKey: .title)
+        try values.encode(subtitle, forKey: .subtitle)
+        try values.encode(symbolName, forKey: .symbolName)
     }
 
     init(items: [[Representation]], date: Date = Date(), id: UUID = UUID(), isFavorite: Bool = false,
@@ -79,38 +127,32 @@ struct ClipboardEntry: Codable, Identifiable {
         if let bitmap = bitmaps.first, bitmaps.count == items.count,
            items.count == 1 || items.allSatisfy({ ClipboardImage.fileReference($0) == nil }) {
             let name = ClipboardImage.displayName(items[0])
-            title = items.count == 1 ? (name ?? "图片") : (name.map { "\($0) 等 \(items.count) 张图片" } ?? "\(items.count) 张图片")
-            let size = ByteCountFormatter.string(fromByteCount: Int64(bitmap.data.count), countStyle: .file)
-            if let source = CGImageSourceCreateWithData(bitmap.data as CFData, nil),
-               let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-               let width = props[kCGImagePropertyPixelWidth] as? Int,
-               let height = props[kCGImagePropertyPixelHeight] as? Int {
-                subtitle = "\(width) × \(height) · \(size)"
-            } else {
-                subtitle = size
-            }
+            titleLabel = .images(name: name, count: items.count)
+            let image = CGImageSourceCreateWithData(bitmap.data as CFData, nil)
+            let properties = image.flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any] }
+            subtitleLabel = .size(bytes: bitmap.data.count, width: properties?[kCGImagePropertyPixelWidth] as? Int,
+                                  height: properties?[kCGImagePropertyPixelHeight] as? Int)
             symbolName = "photo"
         } else if items.count == 1, ClipboardImage.hasImageName(all) {
-            title = ClipboardImage.displayName(all) ?? "图片"
-            subtitle = "图片文件"
+            titleLabel = .images(name: ClipboardImage.displayName(all), count: 1)
+            subtitleLabel = .interface("图片文件")
             symbolName = "photo"
         } else if let name = items.compactMap(ClipboardImage.fileName).first {
-            let label = name.isEmpty ? "文件" : name
-            title = items.count == 1 ? label : "\(label) 等 \(items.count) 个文件"
-            subtitle = items.count == 1 ? "文件" : "\(items.count) 个文件"
+            titleLabel = .files(name: name.isEmpty ? nil : name, count: items.count)
+            subtitleLabel = .files(name: nil, count: items.count)
             symbolName = items.count == 1 ? "doc" : "doc.on.doc"
         } else if let data = first(.string) ?? first(.URL) ?? first(.tabularText), !data.isEmpty {
             let preview = String(decoding: data.prefix(1200), as: UTF8.self)
                 .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
-            title = preview.isEmpty ? "空白文本" : String(preview.prefix(160))
+            titleLabel = preview.isEmpty ? .interface("空白文本") : .verbatim(String(preview.prefix(160)))
             let isLink = first(.URL) != nil || preview.hasPrefix("https://") || preview.hasPrefix("http://")
             let rich = first(.rtf) != nil || first(.rtfd) != nil || first(.html) != nil
-            subtitle = isLink ? "链接" : (rich ? "富文本" : "文本")
+            subtitleLabel = .interface(isLink ? "链接" : (rich ? "富文本" : "文本"))
             symbolName = isLink ? "link" : "text.alignleft"
         } else {
             let isPDF = first(.pdf) != nil
-            title = isPDF ? "PDF 文档" : "富文本"
-            subtitle = ByteCountFormatter.string(fromByteCount: Int64(all.reduce(0) { $0 + $1.data.count }), countStyle: .file)
+            titleLabel = .interface(isPDF ? "PDF 文档" : "富文本")
+            subtitleLabel = .size(bytes: all.reduce(0) { $0 + $1.data.count }, width: nil, height: nil)
             symbolName = isPDF ? "doc" : "textformat"
         }
         contentKind = Self.kind(of: items, symbolName: symbolName)
@@ -569,15 +611,7 @@ final class ClipboardHistory {
                 Self.removeFile(url)
                 continue
             }
-            // Earlier versions may retain the name only in the saved title.
-            var items = entry.items
-            if items.count == 1, ClipboardImage.displayName(items[0]) == nil,
-               let savedName = ClipboardImage.imageFilename(entry.title),
-               ClipboardImage.bitmap(items[0]) != nil || ClipboardImage.fileReference(items[0]) != nil {
-                items[0] = ClipboardImage.savingName(savedName, in: items[0])
-            }
-            entries.append(ClipboardEntry(items: items, date: entry.date, id: entry.id,
-                                          isFavorite: entry.isFavorite, source: entry.source))
+            entries.append(entry)
         }
         entries.sort { $0.date > $1.date }
         trimOrdinaryEntries().forEach(Self.removeFile)

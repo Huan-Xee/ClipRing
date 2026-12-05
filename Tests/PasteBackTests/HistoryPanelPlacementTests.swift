@@ -120,7 +120,7 @@ final class HistoryPanelPlacementTests: XCTestCase {
         let text = ClipboardEntry(items: [[.init(type: "public.utf8-plain-text", data: Data("sample".utf8))]])
         for entries in [[photo, text], [text, photo], [text]] {
             panel.show(entries: entries, selected: entries.count - 1)
-            let window = try XCTUnwrap(NSApp.windows.first { $0.title == "剪贴板历史" && $0.isVisible })
+            let window = try XCTUnwrap(NSApp.windows.first { $0.title == L("剪贴板历史") && $0.isVisible })
             let surface = try XCTUnwrap(window.contentView)
             surface.layoutSubtreeIfNeeded()
             let scroll = try XCTUnwrap(surface.subviews.compactMap { $0 as? NSScrollView }.first)
@@ -142,7 +142,7 @@ final class HistoryPanelPlacementTests: XCTestCase {
         let panel = HistoryPanel()
         defer { panel.hide() }
         panel.show(entries: [], selected: 0)
-        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "剪贴板历史" && $0.isVisible })
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == L("剪贴板历史") && $0.isVisible })
         guard NSEvent.mouseLocation == point else { throw XCTSkip("The pointer moved while the panel was being shown.") }
         let expected = HistoryPanel.frame(near: point, in: display.visibleFrame, rowHeights: [])
         XCTAssertEqual(window.frame.minX, expected.minX, accuracy: 1)

@@ -77,7 +77,7 @@ final class HoldDurationTests: XCTestCase {
         XCTAssertEqual(slider.numberOfTickMarks, 17)
         slider.integerValue = 1000
         XCTAssertTrue(slider.sendAction(slider.action, to: slider.target))
-        XCTAssertEqual(slider.accessibilityValueDescription(), "1.00 秒")
+        XCTAssertEqual(slider.accessibilityValueDescription(), L("%.2f 秒", 1.0))
         let layout = GestureMonitor(onOpen: { false }, onNext: {}, onCommit: {}, onCancel: {})
         layout.refreshLayout()
         func keyboard(_ type: NSEvent.EventType) throws -> NSEvent {
@@ -86,23 +86,23 @@ final class HoldDurationTests: XCTestCase {
                 characters: "v", charactersIgnoringModifiers: "v", isARepeat: false, keyCode: layout.pasteCode))
         }
         XCTAssertTrue(window.performKeyEquivalent(with: try keyboard(.keyDown)))
-        XCTAssertEqual(feedback.stringValue, "按住中…")
+        XCTAssertEqual(feedback.stringValue, L("按住中…"))
         window.sendEvent(try keyboard(.keyUp))
-        XCTAssertEqual(feedback.stringValue, "短按 · 普通粘贴")
+        XCTAssertEqual(feedback.stringValue, L("短按 · 普通粘贴"))
         slider.integerValue = 200
         XCTAssertTrue(slider.sendAction(slider.action, to: slider.target))
         let mouse = try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseDown, location: .zero,
             modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
             context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
         practice.mouseDown(with: mouse)
-        XCTAssertEqual(feedback.stringValue, "按住中…")
+        XCTAssertEqual(feedback.stringValue, L("按住中…"))
         let deadline = Date().addingTimeInterval(1)
-        while feedback.stringValue == "按住中…", Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
-        XCTAssertEqual(feedback.stringValue, "长按 · 打开历史列表")
+        while feedback.stringValue == L("按住中…"), Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+        XCTAssertEqual(feedback.stringValue, L("长按 · 打开历史列表"))
         practice.mouseUp(with: mouse)
-        XCTAssertEqual(feedback.stringValue, "长按 · 打开历史列表")
+        XCTAssertEqual(feedback.stringValue, L("长按 · 打开历史列表"))
         XCTAssertTrue(reset.sendAction(reset.action, to: reset.target))
         XCTAssertEqual(settings.holdDuration, 0.40)
-        XCTAssertEqual(slider.accessibilityValueDescription(), "0.40 秒")
+        XCTAssertEqual(slider.accessibilityValueDescription(), L("%.2f 秒", 0.4))
     }
 }

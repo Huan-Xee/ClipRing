@@ -93,7 +93,7 @@ private final class SearchCell: NSTableCellView {
     private let icon = ClipboardThumbnailView()
     private let name = NSTextField(labelWithString: "")
     private let excerpt = NSTextField(labelWithString: "")
-    private let star = NSImageView(image: NSImage(systemSymbolName: "star.fill", accessibilityDescription: "已收藏") ?? NSImage())
+    private let star = NSImageView(image: NSImage(systemSymbolName: "star.fill", accessibilityDescription: L("已收藏")) ?? NSImage())
     override init(frame: NSRect) {
         super.init(frame: frame)
         name.font = .systemFont(ofSize: 14, weight: .medium)
@@ -144,14 +144,14 @@ private final class SearchCell: NSTableCellView {
         let detail = result.detail.isEmpty ? entry.subtitle : result.detail
         if let source = entry.source {
             excerpt.stringValue = "\(source.displayName) · \(detail)"
-            excerpt.toolTip = source.attribution == .inferred ? "来源根据复制时的前台应用推断" : "复制来源：\(source.displayName)"
+            excerpt.toolTip = source.attribution == .inferred ? L("来源根据复制时的前台应用推断") : L("复制来源：%@", source.displayName)
         } else {
             excerpt.stringValue = detail
             excerpt.toolTip = nil
         }
         star.isHidden = !entry.isFavorite
-        setAccessibilityLabel([name.stringValue, excerpt.stringValue, entry.isFavorite ? "已收藏" : ""]
-            .filter { !$0.isEmpty }.joined(separator: "，"))
+        setAccessibilityLabel([name.stringValue, excerpt.stringValue, entry.isFavorite ? L("已收藏") : ""]
+            .filter { !$0.isEmpty }.joined(separator: L("，")))
         icon.display(entry, cache: thumbnails)
         tint()
     }
@@ -169,14 +169,14 @@ final class SearchPanel: NSObject, NSWindowDelegate, NSSearchFieldDelegate, NSTa
     private let field = NSSearchField()
     private let table = SearchTable()
     private let scroll = NSScrollView()
-    private let scope = NSSegmentedControl(labels: ["全部", "收藏"], trackingMode: .selectOne, target: nil, action: nil)
+    private let scope = NSSegmentedControl(labels: [L("全部"), L("收藏记录")], trackingMode: .selectOne, target: nil, action: nil)
     private let typeFilter = NSPopUpButton()
     private let sourceFilter = NSPopUpButton()
     private let toolbar = NSStackView()
     private var sourceNames: [String: String] = [:]
     private var includesUnknownSource = false
-    private let favorite = NSButton(title: "收藏", target: nil, action: nil)
-    private let delete = NSButton(title: "删除", target: nil, action: nil)
+    private let favorite = NSButton(title: L("收藏"), target: nil, action: nil)
+    private let delete = NSButton(title: L("删除"), target: nil, action: nil)
     private let preview = ImagePreviewPanel()
     private let textPreview = TextPreviewPanel()
     private let documentPreview = DocumentPreviewPanel()
@@ -211,7 +211,7 @@ final class SearchPanel: NSObject, NSWindowDelegate, NSSearchFieldDelegate, NSTa
         self.onToggleFavorite = onToggleFavorite
         self.onDelete = onDelete
         super.init()
-        window.title = "搜索剪贴板历史"
+        window.title = L("搜索剪贴板历史")
         window.delegate = self
         window.level = .floating
         window.isFloatingPanel = true
@@ -235,28 +235,28 @@ final class SearchPanel: NSObject, NSWindowDelegate, NSSearchFieldDelegate, NSTa
 
         field.controlSize = .large
         field.font = .systemFont(ofSize: 16)
-        field.placeholderString = "搜索文字、文件名或图片中的文字"
-        field.setAccessibilityLabel("搜索剪贴板历史")
+        field.placeholderString = L("搜索文字、文件名或图片中的文字")
+        field.setAccessibilityLabel(L("搜索剪贴板历史"))
         field.maximumRecents = 0
         field.delegate = self
         field.focusRingType = .none
-        field.toolTip = "Tab 或 ⌘F 编辑搜索词，↑↓ 返回列表。"
+        field.toolTip = L("Tab 或 ⌘F 编辑搜索词，↑↓ 返回列表。")
 
         scope.controlSize = .small
         scope.target = self
         scope.action = #selector(changeScope)
-        scope.setAccessibilityLabel("搜索范围")
-        for (popup, label, identifier) in [(typeFilter, "全部类型", "historyTypeFilter"),
-                                           (sourceFilter, "全部来源", "historySourceFilter")] {
+        scope.setAccessibilityLabel(L("搜索范围"))
+        for (popup, label, identifier) in [(typeFilter, L("全部类型"), "historyTypeFilter"),
+                                           (sourceFilter, L("全部来源"), "historySourceFilter")] {
             popup.controlSize = .small
             popup.addItem(withTitle: label)
-            popup.setAccessibilityLabel(label == "全部类型" ? "按内容类型筛选" : "按复制来源筛选")
+            popup.setAccessibilityLabel(popup === typeFilter ? L("按内容类型筛选") : L("按复制来源筛选"))
             popup.identifier = .init(identifier)
             popup.target = self
             popup.action = #selector(changeScope)
             popup.cell?.lineBreakMode = .byTruncatingTail
         }
-        let kinds: [(ClipboardEntry.ContentKind, String)] = [(.text, "文字"), (.image, "图片"), (.file, "文件"), (.other, "其他")]
+        let kinds: [(ClipboardEntry.ContentKind, String)] = [(.text, L("文字")), (.image, L("图片")), (.file, L("文件")), (.other, L("其他"))]
         for (kind, title) in kinds {
             typeFilter.addItem(withTitle: title)
             typeFilter.lastItem?.representedObject = kind.rawValue
@@ -272,8 +272,8 @@ final class SearchPanel: NSObject, NSWindowDelegate, NSSearchFieldDelegate, NSTa
             button.action = action
             button.isEnabled = false
         }
-        favorite.toolTip = "S 收藏或取消收藏选中的记录"
-        delete.toolTip = "⌫ 从剪贴板历史中删除选中的记录"
+        favorite.toolTip = L("S 收藏或取消收藏选中的记录")
+        delete.toolTip = L("⌫ 从剪贴板历史中删除选中的记录")
         let filters = NSStackView(views: [scope, typeFilter, sourceFilter])
         filters.spacing = 6
         let actions = NSStackView(views: [favorite, delete])
@@ -296,7 +296,7 @@ final class SearchPanel: NSObject, NSWindowDelegate, NSSearchFieldDelegate, NSTa
         table.dataSource = self
         table.target = self
         table.doubleAction = #selector(submit)
-        table.toolTip = "可将图片或文件记录拖到 Finder 或上传区域。"
+        table.toolTip = L("可将图片或文件记录拖到 Finder 或上传区域。")
         table.entryForDrag = { [weak self] row in
             guard let self, self.presented, self.results.indices.contains(row) else { return nil }
             return self.results[row].entry
@@ -304,7 +304,7 @@ final class SearchPanel: NSObject, NSWindowDelegate, NSSearchFieldDelegate, NSTa
         table.dragBegan = { [weak self] in self?.hidePreviews() }
         table.dragEnded = { [weak self] in self?.cancel() }
         table.focusRingType = .none
-        table.setAccessibilityLabel("搜索结果")
+        table.setAccessibilityLabel(L("搜索结果"))
         scroll.documentView = table
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
@@ -316,6 +316,8 @@ final class SearchPanel: NSObject, NSWindowDelegate, NSSearchFieldDelegate, NSTa
         status.textColor = .secondaryLabelColor
         keys.font = .systemFont(ofSize: 11)
         keys.textColor = .secondaryLabelColor
+        keys.lineBreakMode = .byTruncatingTail
+        keys.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let rule = NSBox()
         rule.boxType = .separator
         for child in [field, toolbar, scroll, empty, rule, status, keys] {
@@ -341,6 +343,7 @@ final class SearchPanel: NSObject, NSWindowDelegate, NSSearchFieldDelegate, NSTa
             rule.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -33),
             status.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: 17),
             status.centerYAnchor.constraint(equalTo: surface.bottomAnchor, constant: -17),
+            keys.leadingAnchor.constraint(greaterThanOrEqualTo: status.trailingAnchor, constant: 8),
             keys.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -17),
             keys.centerYAnchor.constraint(equalTo: status.centerYAnchor)
         ])
@@ -444,7 +447,7 @@ final class SearchPanel: NSObject, NSWindowDelegate, NSSearchFieldDelegate, NSTa
         sourceNames = names
         includesUnknownSource = unknown
         sourceFilter.removeAllItems()
-        sourceFilter.addItem(withTitle: "全部来源")
+        sourceFilter.addItem(withTitle: L("全部来源"))
         let sorted = names.sorted {
             let order = $0.value.localizedStandardCompare($1.value)
             return order == .orderedSame ? $0.key < $1.key : order == .orderedAscending
@@ -457,7 +460,7 @@ final class SearchPanel: NSObject, NSWindowDelegate, NSSearchFieldDelegate, NSTa
             sourceFilter.menu?.addItem(item)
         }
         if unknown {
-            sourceFilter.addItem(withTitle: "来源未知")
+            sourceFilter.addItem(withTitle: L("来源未知"))
             sourceFilter.lastItem?.representedObject = ""
         }
         if let active { sourceFilter.selectItem(at: sourceFilter.indexOfItem(withRepresentedObject: active)) }
@@ -491,13 +494,13 @@ final class SearchPanel: NSObject, NSWindowDelegate, NSSearchFieldDelegate, NSTa
         syncSelection()
         empty.isHidden = !results.isEmpty
         if !field.stringValue.isEmpty {
-            empty.stringValue = isIndexing ? "正在查找匹配记录…" : "没有匹配的记录"
+            empty.stringValue = isIndexing ? L("正在查找匹配记录…") : L("没有匹配的记录")
         } else if kind != nil || sourceID != nil {
-            empty.stringValue = "没有符合筛选条件的记录"
+            empty.stringValue = L("没有符合筛选条件的记录")
         } else {
-            empty.stringValue = favoritesOnly ? "还没有收藏的记录" : "还没有拷贝记录"
+            empty.stringValue = favoritesOnly ? L("还没有收藏的记录") : L("还没有拷贝记录")
         }
-        status.stringValue = isIndexing ? "正在索引… · \(results.count) 条结果" : "\(results.count) 条结果"
+        status.stringValue = isIndexing ? L("正在索引… · %ld 条结果", results.count) : L("%ld 条结果", results.count)
     }
 
     private func syncSelection() {
@@ -507,7 +510,7 @@ final class SearchPanel: NSObject, NSWindowDelegate, NSSearchFieldDelegate, NSTa
         favorite.isEnabled = result != nil
         delete.isEnabled = result != nil
         let saved = result?.entry.isFavorite == true
-        favorite.title = saved ? "取消收藏" : "收藏"
+        favorite.title = saved ? L("取消收藏") : L("收藏")
         favorite.image = NSImage(systemSymbolName: saved ? "star.fill" : "star", accessibilityDescription: nil)
         guard let result else {
             hidePreviews()
@@ -555,12 +558,13 @@ final class SearchPanel: NSObject, NSWindowDelegate, NSSearchFieldDelegate, NSTa
 
     private func updateKeyHints() {
         if editingQuery {
-            keys.stringValue = "↑↓ 回到列表    ↩ 粘贴    esc " + (explicitPreview ? "收起预览" : "退出")
+            keys.stringValue = explicitPreview ? L("↑↓ 回到列表    ↩ 粘贴    esc 收起预览") : L("↑↓ 回到列表    ↩ 粘贴    esc 退出")
         } else if explicitPreview {
-            keys.stringValue = "↑↓ 切换    空格 / esc 收起预览    ↩ 粘贴"
+            keys.stringValue = L("↑↓ 切换    空格 / esc 收起预览    ↩ 粘贴")
         } else {
-            keys.stringValue = "Tab 搜索    S 收藏    ⌫ 删除    空格 预览    ↩ 粘贴"
+            keys.stringValue = L("Tab 搜索    S 收藏    ⌫ 删除    空格 预览    ↩ 粘贴")
         }
+        keys.toolTip = keys.stringValue
     }
 
     private func handleClick(at point: NSPoint) {

@@ -125,7 +125,7 @@ final class DocumentPreviewPanelTests: XCTestCase {
         panel.show(items: [Item(title: missing.lastPathComponent, source: .file(missing))], selectionID: UUID(),
                    beside: anchor, on: screen)
         let status = try XCTUnwrap(view("documentPreviewStatus", in: root) as? NSTextField)
-        waitFor { !status.isHidden && !status.stringValue.isEmpty && !status.stringValue.contains("正在载入") }
+        waitFor { !status.isHidden && !status.stringValue.isEmpty && status.stringValue != L("正在载入预览…") }
         XCTAssertNil(scroll.documentView)
         XCTAssertEqual(title.stringValue, missing.lastPathComponent)
         XCTAssertTrue(next.isHidden)

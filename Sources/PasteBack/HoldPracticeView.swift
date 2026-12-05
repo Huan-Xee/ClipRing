@@ -38,7 +38,9 @@ final class HoldPracticeWindow: NSWindow {
 
 final class HoldPracticeView: NSView {
     private let settings: HistoryAppearance
-    private let feedback = NSTextField(labelWithString: "等待试按")
+    private let instruction = NSTextField(labelWithString: "")
+    private let feedback = NSTextField(labelWithString: "")
+    private var feedbackKey = "等待试按"
     private var mouseKey: CGKeyCode?
     private lazy var recognizer = GestureMonitor(
         onOpen: { [weak self] in self?.display("长按 · 打开历史列表"); return true },
@@ -51,7 +53,6 @@ final class HoldPracticeView: NSView {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerRadius = 8
-        let instruction = NSTextField(labelWithString: "按住 ⌘V，或在此按住鼠标")
         instruction.font = .systemFont(ofSize: 13, weight: .medium)
         feedback.font = .systemFont(ofSize: 12)
         feedback.textColor = .secondaryLabelColor
@@ -66,7 +67,7 @@ final class HoldPracticeView: NSView {
             stack.centerXAnchor.constraint(equalTo: centerXAnchor),
             stack.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
-        setAccessibilityLabel("长按试按区")
+        refreshLanguage()
         setAccessibilityIdentifier("holdPracticeArea")
         updateBackground()
     }
@@ -131,8 +132,15 @@ final class HoldPracticeView: NSView {
         display("等待试按")
     }
 
-    private func display(_ text: String) {
-        feedback.stringValue = text
+    func refreshLanguage() {
+        instruction.stringValue = L("按住 ⌘V，或在此按住鼠标")
+        feedback.stringValue = L(feedbackKey)
+        setAccessibilityLabel(L("长按试按区"))
+    }
+
+    private func display(_ key: String) {
+        feedbackKey = key
+        feedback.stringValue = L(key)
         if NSWorkspace.shared.isVoiceOverEnabled { NSAccessibility.post(element: feedback, notification: .valueChanged) }
     }
 }

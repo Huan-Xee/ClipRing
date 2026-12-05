@@ -80,10 +80,10 @@ final class SearchPasteIntegrationTests: XCTestCase {
         defer { search.hide() }
         search.show()
         search.update(results: [.init(entry: entry, detail: entry.subtitle)], isIndexing: false)
-        let searchWindow = try XCTUnwrap(NSApp.windows.first { $0.title == "搜索剪贴板历史" && $0.isVisible })
+        let searchWindow = try XCTUnwrap(NSApp.windows.first { $0.title == L("搜索剪贴板历史") && $0.isVisible })
         let field = try XCTUnwrap(firstSubview(NSSearchField.self, in: try XCTUnwrap(searchWindow.contentView)))
         func content() -> NSView? {
-            NSApp.windows.first { $0.title == "文件预览" && $0.isVisible }?.contentView
+            NSApp.windows.first { $0.title == L("文件预览") && $0.isVisible }?.contentView
         }
         try press(49, " ", in: searchWindow)
         let pdfReady = expectation(for: NSPredicate { _, _ in
@@ -148,7 +148,7 @@ final class SearchPasteIntegrationTests: XCTestCase {
         }, onCancel: {}, onToggleFavorite: history.toggleFavorite, onDelete: history.delete)
         defer { index.onUpdate = nil }
         panel.show()
-        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "搜索剪贴板历史" && $0.isVisible })
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == L("搜索剪贴板历史") && $0.isVisible })
         let root = try XCTUnwrap(window.contentView)
         let field = try XCTUnwrap(firstSubview(NSSearchField.self, in: root))
         let table = try XCTUnwrap(firstSubview(NSTableView.self, in: root))
@@ -215,10 +215,10 @@ final class SearchPasteIntegrationTests: XCTestCase {
         defer { search.hide() }
         search.show()
         search.update(results: [.init(entry: entry, detail: entry.subtitle)], isIndexing: false)
-        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "搜索剪贴板历史" && $0.isVisible })
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == L("搜索剪贴板历史") && $0.isVisible })
         try press(49, " ", in: window)
         func previewText() -> NSTextView? {
-            guard let root = NSApp.windows.first(where: { $0.title == "全文预览" && $0.isVisible })?.contentView else { return nil }
+            guard let root = NSApp.windows.first(where: { $0.title == L("全文预览") && $0.isVisible })?.contentView else { return nil }
             return firstSubview(NSTextView.self, in: root)
         }
         let ready = expectation(for: NSPredicate { _, _ in previewText()?.string == styled.string }, evaluatedWith: nil)
@@ -321,14 +321,14 @@ final class SearchPasteIntegrationTests: XCTestCase {
         try key(.flagsChanged, 55, consumed: false)
         try key(.flagsChanged, 55, .maskCommand, consumed: false)
         try key(.flagsChanged, 55, consumed: false)
-        let previewVisible = { NSApp.windows.contains { $0.title == "图片预览" && $0.isVisible } }
+        let previewVisible = { NSApp.windows.contains { $0.title == L("图片预览") && $0.isVisible } }
         let dwell = expectation(for: NSPredicate { _, _ in previewVisible() }, evaluatedWith: nil)
         wait(for: [dwell], timeout: 3)
         XCTAssertEqual(history.entries[selection].id, image.id)
         try key(.keyDown, 3)
         try key(.keyUp, 3)
         try key(.keyUp, 9)
-        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "搜索剪贴板历史" && $0.isVisible })
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == L("搜索剪贴板历史") && $0.isVisible })
         let root = try XCTUnwrap(window.contentView)
         let field = try XCTUnwrap(firstSubview(NSSearchField.self, in: root))
         let table = try XCTUnwrap(firstSubview(NSTableView.self, in: root))

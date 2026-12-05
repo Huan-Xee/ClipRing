@@ -40,7 +40,7 @@ final class DocumentPreviewPanel: NSObject, PDFViewDelegate {
 
     override init() {
         super.init()
-        window.title = "文件预览"
+        window.title = L("文件预览")
         window.identifier = .init("clipboardDocumentPreview")
         window.level = .popUpMenu
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
@@ -66,8 +66,8 @@ final class DocumentPreviewPanel: NSObject, PDFViewDelegate {
         position.identifier = .init("documentPreviewPosition")
         position.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
         position.textColor = .secondaryLabelColor
-        configure(previous, "chevron.left", label: "上一个文件", identifier: "documentPreviewPrevious", action: #selector(previousItem))
-        configure(next, "chevron.right", label: "下一个文件", identifier: "documentPreviewNext", action: #selector(nextItem))
+        configure(previous, "chevron.left", label: L("上一个文件"), identifier: "documentPreviewPrevious", action: #selector(previousItem))
+        configure(next, "chevron.right", label: L("下一个文件"), identifier: "documentPreviewNext", action: #selector(nextItem))
         let header = NSStackView(views: [title, position, previous, next])
         header.orientation = .horizontal
         header.distribution = .fill
@@ -156,7 +156,7 @@ final class DocumentPreviewPanel: NSObject, PDFViewDelegate {
         title.stringValue = item.title
         title.toolTip = item.title
         position.stringValue = "\(index + 1) / \(items.count)"
-        position.setAccessibilityLabel("第 \(index + 1) 个文件，共 \(items.count) 个")
+        position.setAccessibilityLabel(L("第 %ld 个文件，共 %ld 个", index + 1, items.count))
         for control in [position, previous, next] { control.isHidden = items.count == 1 }
         previous.isEnabled = index > 0
         next.isEnabled = index + 1 < items.count
@@ -166,7 +166,7 @@ final class DocumentPreviewPanel: NSObject, PDFViewDelegate {
         work?.cancel()
         releaseContent()
         updateHeader()
-        showStatus("正在载入预览…")
+        showStatus(L("正在载入预览…"))
         window.contentView?.layoutSubtreeIfNeeded()
         window.orderFrontRegardless()
         let item = items[index]
@@ -198,7 +198,7 @@ final class DocumentPreviewPanel: NSObject, PDFViewDelegate {
             pdf.autoScales = true
         case .markdown(let content):
             let scroll = NSTextView.scrollableTextView()
-            guard let text = scroll.documentView as? NSTextView else { showStatus("无法显示文本预览。"); return }
+            guard let text = scroll.documentView as? NSTextView else { showStatus(L("无法显示文本预览。")); return }
             text.identifier = .init("documentPreviewMarkdown")
             text.isEditable = false
             text.isSelectable = false
@@ -213,7 +213,7 @@ final class DocumentPreviewPanel: NSObject, PDFViewDelegate {
             text.scrollRangeToVisible(NSRange(location: 0, length: 0))
         case .quickLook(let url):
             guard let quickLook = QLPreviewView(frame: viewport.bounds, style: .normal) else {
-                showStatus("此文件无法使用系统快速查看。")
+                showStatus(L("此文件无法使用系统快速查看。"))
                 return
             }
             quickLook.identifier = .init("documentPreviewQuickLook")
@@ -222,7 +222,7 @@ final class DocumentPreviewPanel: NSObject, PDFViewDelegate {
             install(quickLook)
             quickLook.previewItem = url as NSURL
         case .unavailable(let reason):
-            showStatus(reason.isEmpty ? "此文件暂时无法预览。" : reason)
+            showStatus(reason.isEmpty ? L("此文件暂时无法预览。") : reason)
         }
     }
 

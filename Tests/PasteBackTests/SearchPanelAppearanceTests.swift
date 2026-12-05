@@ -15,7 +15,7 @@ final class SearchPanelAppearanceTests: XCTestCase {
         defer { panel.hide() }
         panel.show()
         panel.update(results: [.init(entry: entry, detail: "结果说明")], isIndexing: false)
-        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "搜索剪贴板历史" && $0.isVisible })
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == L("搜索剪贴板历史") && $0.isVisible })
         let root = try XCTUnwrap(window.contentView)
         let glass = try XCTUnwrap(firstView(HistoryGlassBackground.self, in: root))
         let field = try XCTUnwrap(firstView(NSSearchField.self, in: root))
@@ -71,7 +71,7 @@ final class SearchPanelAppearanceTests: XCTestCase {
         let panel = SearchPanel(onQuery: { _ in }, onSubmit: { _ in }, onCancel: {})
         defer { panel.hide() }
         panel.show()
-        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "搜索剪贴板历史" && $0.isVisible })
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == L("搜索剪贴板历史") && $0.isVisible })
         let root = try XCTUnwrap(window.contentView)
         let table = try XCTUnwrap(firstView(NSTableView.self, in: root))
         XCTAssertEqual(entries.first?.symbolName, "photo")

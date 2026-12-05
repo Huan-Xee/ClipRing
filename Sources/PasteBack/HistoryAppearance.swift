@@ -6,15 +6,15 @@ enum HistoryRetentionChoice: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .unlimited: return "不限时间"
-        case .tenMinutes: return "10 分钟"
-        case .thirtyMinutes: return "30 分钟"
-        case .oneHour: return "1 小时"
-        case .twelveHours: return "12 小时"
-        case .oneDay: return "1 天"
-        case .twoDays: return "2 天"
-        case .sevenDays: return "7 天"
-        case .custom: return "其他…"
+        case .unlimited: return L("不限时间")
+        case .tenMinutes: return L("10 分钟")
+        case .thirtyMinutes: return L("30 分钟")
+        case .oneHour: return L("1 小时")
+        case .twelveHours: return L("12 小时")
+        case .oneDay: return L("1 天")
+        case .twoDays: return L("2 天")
+        case .sevenDays: return L("7 天")
+        case .custom: return L("其他…")
         }
     }
 }

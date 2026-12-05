@@ -55,7 +55,7 @@ final class QuickPreviewPanelTests: XCTestCase {
         let keyBefore = NSApp.keyWindow
         panel.show(entry: entry, beside: anchor, on: screen)
         waitForPreview { panel.visibleFrame != nil }
-        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "全文预览" && $0.isVisible })
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == L("全文预览") && $0.isVisible })
         let root = try XCTUnwrap(window.contentView)
         let scroll = try XCTUnwrap(root.subviews.compactMap { $0 as? NSScrollView }.first)
         let text = try XCTUnwrap(scroll.documentView as? NSTextView)

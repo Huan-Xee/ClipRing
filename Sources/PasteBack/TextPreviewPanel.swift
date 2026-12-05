@@ -34,7 +34,7 @@ final class TextPreviewPanel {
     var visibleFrame: NSRect? { window.isVisible ? window.frame : nil }
 
     init() {
-        window.title = "全文预览"
+        window.title = L("全文预览")
         window.level = .popUpMenu
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
         window.isFloatingPanel = true
@@ -51,7 +51,7 @@ final class TextPreviewPanel {
         surface.layer?.cornerRadius = 10
         surface.layer?.cornerCurve = .continuous
         surface.layer?.masksToBounds = true
-        let title = NSTextField(labelWithString: "全文预览")
+        let title = NSTextField(labelWithString: L("全文预览"))
         title.font = .systemFont(ofSize: 13, weight: .semibold)
         let separator = NSBox()
         separator.boxType = .separator
@@ -76,7 +76,7 @@ final class TextPreviewPanel {
         scroll.borderType = .noBorder
         scroll.backgroundColor = .textBackgroundColor
         textView.identifier = .init("clipboardFullTextPreview")
-        textView.setAccessibilityLabel("全文预览")
+        textView.setAccessibilityLabel(L("全文预览"))
         textView.isRichText = true
         textView.isEditable = false
         textView.isSelectable = false

@@ -88,13 +88,13 @@ final class ImageRowTests: XCTestCase {
         let history = HistoryPanel()
         defer { history.hide() }
         history.show(entries: entries, selected: 0)
-        try checkVisibleRows(windowTitle: "剪贴板历史", filenames: filenames)
+        try checkVisibleRows(windowTitle: L("剪贴板历史"), filenames: filenames)
         history.hide()
 
         let search = SearchPanel(onQuery: { _ in }, onSubmit: { _ in }, onCancel: {})
         defer { search.hide() }
         search.show()
         search.update(results: entries.map { ClipboardSearchResult(entry: $0, detail: $0.subtitle) }, isIndexing: false)
-        try checkVisibleRows(windowTitle: "搜索剪贴板历史", filenames: filenames)
+        try checkVisibleRows(windowTitle: L("搜索剪贴板历史"), filenames: filenames)
     }
 }

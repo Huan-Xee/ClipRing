@@ -90,7 +90,7 @@ final class ImagePreviewPanelTests: XCTestCase {
         let entry = try ClipboardEntry(items: [[image(width: 160, height: 80)], [image(width: 160, height: 80, rotated: true)]])
         let anchor = CGRect(x: screen.visibleFrame.minX + 12, y: screen.visibleFrame.midY, width: 140, height: 160)
         let hit = CGRect(x: 0.15, y: 0.65, width: 0.7, height: 0.2)
-        func visible() -> NSWindow? { NSApp.windows.first { $0.title == "图片预览" && $0.isVisible } }
+        func visible() -> NSWindow? { NSApp.windows.first { $0.title == L("图片预览") && $0.isVisible } }
         func run(_ seconds: Double) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }
         panel.select(entry: entry, beside: anchor, on: screen)
         run(0.18)

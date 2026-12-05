@@ -59,7 +59,7 @@ final class ImagePreviewPanel {
 
     init(dwellInterval: TimeInterval = 0.30) {
         self.dwellInterval = dwellInterval
-        window.title = "图片预览"
+        window.title = L("图片预览")
         window.level = .popUpMenu
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
         window.isFloatingPanel = true

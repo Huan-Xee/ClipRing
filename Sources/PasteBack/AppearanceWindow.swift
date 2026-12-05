@@ -41,7 +41,7 @@ private final class AppearanceSettingsPage: NSView {
 final class AppearanceWindow: NSObject, NSTabViewDelegate {
     private let appearance: HistoryAppearance
     private let onChange: () -> Void
-    private let window = HoldPracticeWindow(contentRect: NSRect(x: 0, y: 0, width: 468, height: 510),
+    private let window = HoldPracticeWindow(contentRect: NSRect(x: 0, y: 0, width: 468, height: 556),
                                             styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
     private let preview = HistoryGlassBackground(frame: .zero, blendingMode: .withinWindow)
     private let slider = NSSlider(value: 0, minValue: 0, maxValue: 100, target: nil, action: nil)
@@ -53,7 +53,15 @@ final class AppearanceWindow: NSObject, NSTabViewDelegate {
     private let holdValue = NSTextField(labelWithString: "")
     private let practice: HoldPracticeView
     private let retention: RetentionSettingsView
-    private let resetButton = NSButton(title: "恢复默认值", target: nil, action: nil)
+    private let resetButton = NSButton(title: "", target: nil, action: nil)
+    private let tabs = NSTabView()
+    private let language = NSPopUpButton()
+    private var labels: [(NSTextField, String)] = []
+    private let stage = AppearancePreviewBackdrop()
+    private var materialHelpKey: String {
+        if #available(macOS 26.0, *) { return "开启使用磨砂材质，关闭使用液态玻璃。" }
+        return "开启使用磨砂材质，关闭使用通透材质。"
+    }
 
     init(appearance: HistoryAppearance, onRetentionChange: @escaping () -> Void = {}, onChange: @escaping () -> Void) {
         self.appearance = appearance
@@ -61,13 +69,37 @@ final class AppearanceWindow: NSObject, NSTabViewDelegate {
         practice = HoldPracticeView(settings: appearance)
         retention = RetentionSettingsView(appearance: appearance, onApply: onRetentionChange)
         super.init()
-        window.title = "设置"
         window.practice = practice
         window.isReleasedWhenClosed = false
         window.contentMinSize = NSSize(width: 340, height: 220)
         let content = AppearanceSettingsPage()
-        let tabs = NSTabView()
-        window.contentView = tabs
+        let root = NSView()
+        window.contentView = root
+        let languageLabel = localizedLabel("界面语言")
+        languageLabel.font = .systemFont(ofSize: 13, weight: .medium)
+        for option in AppLanguage.allCases {
+            language.addItem(withTitle: option.displayName)
+            language.lastItem?.representedObject = option.rawValue
+        }
+        language.target = self
+        language.action = #selector(changeLanguage)
+        language.setAccessibilityIdentifier("settingsLanguage")
+        for view in [languageLabel, language, tabs] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            root.addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            languageLabel.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
+            languageLabel.centerYAnchor.constraint(equalTo: language.centerYAnchor),
+            language.leadingAnchor.constraint(greaterThanOrEqualTo: languageLabel.trailingAnchor, constant: 8),
+            language.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -18),
+            language.topAnchor.constraint(equalTo: root.topAnchor, constant: 10),
+            tabs.topAnchor.constraint(equalTo: language.bottomAnchor, constant: 7),
+            tabs.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            tabs.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            tabs.bottomAnchor.constraint(equalTo: root.bottomAnchor)
+        ])
+        root.layoutSubtreeIfNeeded()
         for (id, title, page, height) in [("appearance", "外观与快捷键", content as NSView, CGFloat(466)),
                                            ("retention", "历史记录", retention as NSView, CGFloat(270))] {
             let scroll = NSScrollView()
@@ -78,22 +110,20 @@ final class AppearanceWindow: NSObject, NSTabViewDelegate {
             page.autoresizingMask = [.width]
             scroll.documentView = page
             let tab = NSTabViewItem(identifier: id)
-            tab.label = title
+            tab.label = L(title)
             tab.view = scroll
             tabs.addTabViewItem(tab)
         }
         tabs.delegate = self
-        let stage = AppearancePreviewBackdrop()
         stage.wantsLayer = true
         stage.layer?.cornerRadius = 12
         stage.layer?.cornerCurve = .continuous
         stage.layer?.masksToBounds = true
         stage.setAccessibilityRole(.group)
-        stage.setAccessibilityLabel("历史面板预览")
 
         preview.setAccessibilityIdentifier("historyTransparencyPreview")
         stage.addSubview(preview)
-        let heading = NSTextField(labelWithString: "剪贴板历史")
+        let heading = localizedLabel("剪贴板历史")
         heading.font = .systemFont(ofSize: 14, weight: .semibold)
         let rows = NSStackView(views: [heading, sampleRow("text.alignleft", "会议笔记"),
                                       sampleRow("photo", "山间晨雾.jpg")])
@@ -102,7 +132,7 @@ final class AppearanceWindow: NSObject, NSTabViewDelegate {
         rows.spacing = 9
         stage.addSubview(rows)
 
-        let label = NSTextField(labelWithString: "玻璃透明度")
+        let label = localizedLabel("玻璃透明度")
         label.font = .systemFont(ofSize: 13, weight: .medium)
         percentage.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular)
         percentage.alignment = .right
@@ -111,27 +141,18 @@ final class AppearanceWindow: NSObject, NSTabViewDelegate {
         slider.action = #selector(changeTransparency)
         slider.isContinuous = true
         slider.altIncrementValue = 10
-        slider.setAccessibilityLabel("历史列表玻璃透明度")
         slider.setAccessibilityIdentifier("historyTransparencySlider")
-        let frostedLabel = NSTextField(labelWithString: "毛玻璃")
+        let frostedLabel = localizedLabel("毛玻璃")
         frostedLabel.font = .systemFont(ofSize: 13, weight: .medium)
-        let materialHelp: String
-        if #available(macOS 26.0, *) {
-            materialHelp = "开启使用磨砂材质，关闭使用液态玻璃。"
-        } else {
-            materialHelp = "开启使用磨砂材质，关闭使用通透材质。"
-        }
-        let frostedHelp = NSTextField(labelWithString: materialHelp)
+        let frostedHelp = localizedLabel(materialHelpKey)
         frostedHelp.font = .systemFont(ofSize: 11)
         frostedHelp.textColor = .secondaryLabelColor
         frostedSwitch.target = self
         frostedSwitch.action = #selector(changeFrostedGlass)
-        frostedSwitch.setAccessibilityLabel("毛玻璃")
-        frostedSwitch.setAccessibilityHelp(materialHelp)
         frostedSwitch.setAccessibilityIdentifier("historyFrostedGlassSwitch")
         let separator = NSBox()
         separator.boxType = .separator
-        let holdLabel = NSTextField(labelWithString: "长按 ⌘V 的时长")
+        let holdLabel = localizedLabel("长按 ⌘V 的时长")
         holdLabel.font = .systemFont(ofSize: 13, weight: .medium)
         holdValue.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular)
         holdValue.textColor = .secondaryLabelColor
@@ -142,7 +163,6 @@ final class AppearanceWindow: NSObject, NSTabViewDelegate {
         holdSlider.isContinuous = true
         holdSlider.target = self
         holdSlider.action = #selector(changeHoldDuration)
-        holdSlider.setAccessibilityLabel("长按 ⌘V 的时长")
         holdSlider.setAccessibilityIdentifier("holdDurationSlider")
         resetButton.target = self
         resetButton.action = #selector(resetAppearance)
@@ -198,8 +218,45 @@ final class AppearanceWindow: NSObject, NSTabViewDelegate {
             resetButton.trailingAnchor.constraint(equalTo: stage.trailingAnchor),
             resetButton.topAnchor.constraint(equalTo: practice.bottomAnchor, constant: 10)
         ])
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshLanguage),
+                                               name: .pasteBackLanguageChanged, object: nil)
         window.initialFirstResponder = slider
         window.center()
+        refreshLanguage()
+    }
+
+    private func localizedLabel(_ key: String) -> NSTextField {
+        let label = NSTextField(labelWithString: L(key))
+        labels.append((label, key))
+        return label
+    }
+
+    @objc private func changeLanguage() {
+        guard let rawValue = language.selectedItem?.representedObject as? String,
+              let option = AppLanguage(rawValue: rawValue) else { return }
+        AppLanguage.selected = option
+    }
+
+    @objc private func refreshLanguage() {
+        window.title = L("设置")
+        tabs.tabViewItems[0].label = L("外观与快捷键")
+        tabs.tabViewItems[1].label = L("历史记录")
+        for (label, key) in labels { label.stringValue = L(key) }
+        for item in language.itemArray {
+            if let value = item.representedObject as? String, let option = AppLanguage(rawValue: value) {
+                item.title = option.displayName
+            }
+        }
+        language.selectItem(at: language.indexOfItem(withRepresentedObject: AppLanguage.selected.rawValue))
+        resetButton.title = L("恢复默认值")
+        stage.setAccessibilityLabel(L("历史面板预览"))
+        language.setAccessibilityLabel(L("界面语言"))
+        slider.setAccessibilityLabel(L("历史列表玻璃透明度"))
+        frostedSwitch.setAccessibilityLabel(L("毛玻璃"))
+        frostedSwitch.setAccessibilityHelp(L(materialHelpKey))
+        holdSlider.setAccessibilityLabel(L("长按 ⌘V 的时长"))
+        practice.refreshLanguage()
+        retention.refreshLanguage()
         display()
     }
 
@@ -207,7 +264,7 @@ final class AppearanceWindow: NSObject, NSTabViewDelegate {
         let icon = NSImageView(image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage())
         icon.contentTintColor = .secondaryLabelColor
         icon.widthAnchor.constraint(equalToConstant: 18).isActive = true
-        let label = NSTextField(labelWithString: title)
+        let label = localizedLabel(title)
         label.font = .systemFont(ofSize: 13)
         let row = NSStackView(views: [icon, label])
         row.spacing = 8
@@ -270,7 +327,7 @@ final class AppearanceWindow: NSObject, NSTabViewDelegate {
         percentage.stringValue = "\(value)%"
         slider.setAccessibilityValueDescription(percentage.stringValue)
         holdSlider.integerValue = appearance.holdMilliseconds
-        holdValue.stringValue = String(format: "%.2f 秒", appearance.holdDuration)
+        holdValue.stringValue = L("%.2f 秒", appearance.holdDuration)
         holdSlider.setAccessibilityValueDescription(holdValue.stringValue)
         resetButton.isEnabled = value != HistoryAppearance.defaultTransparency || frosted != HistoryAppearance.defaultUsesFrostedGlass
             || appearance.holdMilliseconds != HistoryAppearance.defaultHoldMilliseconds

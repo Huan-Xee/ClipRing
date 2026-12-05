@@ -173,7 +173,7 @@ final class ImagePasteTests: XCTestCase {
         captioned.setData(try fixturePNG(), forType: .png)
         captioned.setString("这是正文中的图片说明", forType: .string)
         let anonymous = try replay([captioned])
-        XCTAssertEqual(anonymous.title, "图片")
+        XCTAssertEqual(anonymous.title, L("图片"))
         XCTAssertTrue(anonymous.subtitle.contains("3 × 2"))
 
         let labeled = NSPasteboardItem()
