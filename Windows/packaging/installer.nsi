@@ -52,6 +52,8 @@ FunctionEnd
 
 Section "${APP}"
   SetOutPath "$INSTDIR"
+  ; Only the legacy installer's registered executable belongs to this upgrade.
+  ReadRegStr $2 HKCU "${UNINSTALL_KEY}" "DisplayIcon"
   File "/oname=PasteBack.new.exe" "${APP_BINARY}"
   StrCpy $1 0
   ${IfNot} ${FileExists} "$INSTDIR\PasteBack.exe"
@@ -65,7 +67,8 @@ Section "${APP}"
     SetErrorLevel 1
     Abort
   ${EndIf}
-  ${If} ${FileExists} "$INSTDIR\ClipRing.exe"
+  ${If} $2 == "$INSTDIR\ClipRing.exe"
+  ${AndIf} ${FileExists} "$INSTDIR\ClipRing.exe"
     remove_previous:
     ClearErrors
     Delete "$INSTDIR\ClipRing.exe"
@@ -82,7 +85,9 @@ Section "${APP}"
   File "/oname=THIRD-PARTY-NOTICES.txt" "${NOTICES_FILE}"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\PasteBack.lnk" "$INSTDIR\PasteBack.exe"
-  Delete "$SMPROGRAMS\剪贴环.lnk"
+  ${If} $2 == "$INSTDIR\ClipRing.exe"
+    Delete "$SMPROGRAMS\剪贴环.lnk"
+  ${EndIf}
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "${APP}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${APP_VERSION}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\PasteBack.exe"

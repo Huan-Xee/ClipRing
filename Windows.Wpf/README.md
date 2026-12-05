@@ -34,4 +34,6 @@ dotnet run --project Windows.Wpf
 dotnet run --project Tests/Windows.Wpf.Smoke -c Release
 ```
 
+安装 Python 3 和 NSIS 3 后，执行 `python Windows.Wpf/packaging/build.py --arch all` 可生成两种架构的自包含程序和安装包，输出在 `dist/windows-wpf/`。
+
 面板布局见 [HistoryWindow.xaml](HistoryWindow.xaml)，按键手势见 [Gesture.cs](Gesture.cs)。Windows 自动验证覆盖剪贴板采集、图片粘贴和高对比度选中态。[构建与验证工作流](../.github/workflows/windows-wpf.yml)

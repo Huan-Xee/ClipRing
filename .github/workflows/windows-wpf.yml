@@ -1,23 +1,161 @@
-name: Windows WPF 开发版验证
+name: PasteBack Windows WPF build and release
+
 on:
-  push:
-    paths: ['Windows.Wpf/**', 'Tests/Windows.Wpf.Smoke/**', '.github/workflows/windows-wpf.yml']
+  workflow_dispatch:
   pull_request:
-    paths: ['Windows.Wpf/**', 'Tests/Windows.Wpf.Smoke/**', '.github/workflows/windows-wpf.yml']
+    paths: ['Windows.Wpf/**', 'Tests/Windows.Wpf.Smoke/**', 'Windows/packaging/**', '.github/workflows/windows-wpf.yml']
+  push:
+    branches: ['**']
+    tags: ['windows-v*']
+    paths: ['Windows.Wpf/**', 'Tests/Windows.Wpf.Smoke/**', 'Windows/packaging/**', '.github/workflows/windows-wpf.yml']
+
 permissions:
   contents: read
+
 jobs:
   validate:
-    runs-on: windows-2025
-    timeout-minutes: 10
+    name: WPF ${{ matrix.os }} / ${{ matrix.arch }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+        arch: [x86, x64]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: 验证长按手势、面板选取与前台窗口
-        run: dotnet run --project Tests/Windows.Wpf.Smoke -c Release
-      - name: 在临时 Windows 测试机验证图片剪贴板与富文本粘贴
-        run: dotnet run --project Tests/Windows.Wpf.Smoke -c Release --no-build -- --runner-clipboard
-      - name: 构建 x64 独立程序
-        run: dotnet publish Windows.Wpf -c Release -r win-x64 --self-contained true -o dist/windows-wpf/x64
+
+      - name: Run gesture, panel and clipboard smoke tests with the target architecture
+        shell: pwsh
+        run: |
+          $smoke = Join-Path $env:RUNNER_TEMP 'wpf-smoke'
+          dotnet publish Tests/Windows.Wpf.Smoke -c Release -r win-${{ matrix.arch }} --self-contained true -o $smoke
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$smoke/PasteBack.Wpf.Smoke.exe"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$smoke/PasteBack.Wpf.Smoke.exe" --runner-clipboard
+          exit $LASTEXITCODE
+
+      - name: Package self-contained app and current-user installer
+        shell: pwsh
+        run: |
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue) -and
+              -not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
+            choco install nsis -y --no-progress
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          python Windows.Wpf/packaging/build.py --arch ${{ matrix.arch }}
+
+      - name: Verify fresh install, tray startup, upgrade from a released Go installer and uninstall
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $previous = if ('${{ matrix.os }}' -eq 'windows-2022') { '1.0.0' } else { '1.0.1' }
+          ./Windows.Wpf/packaging/verify-install.ps1 -Arch ${{ matrix.arch }} -PreviousVersion $previous
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'windows-2022'
+        with:
+          name: PasteBack-WPF-${{ matrix.arch }}
+          path: |
+            dist/windows-wpf/${{ matrix.arch }}/PasteBack.exe
+            dist/windows-wpf/${{ matrix.arch }}/THIRD-PARTY-NOTICES.txt
+            dist/windows-wpf/PasteBack-Setup-${{ matrix.arch }}.exe
+          if-no-files-found: error
+          overwrite: true
+
+  release:
+    name: Publish Windows release
+    needs: validate
+    if: startsWith(github.ref, 'refs/tags/windows-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-${{ github.ref }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: PasteBack-WPF-*
+          path: incoming
+          merge-multiple: false
+
+      - name: Assemble installers, portable ZIPs and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^windows-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+          import zipfile
+
+          out = Path("release-files")
+          out.mkdir()
+          for arch in ("x86", "x64"):
+              artifact = Path("incoming") / f"PasteBack-WPF-{arch}"
+              setup = artifact / f"PasteBack-Setup-{arch}.exe"
+              assert setup.stat().st_size > 0
+              shutil.copyfile(setup, out / setup.name)
+              with zipfile.ZipFile(out / f"PasteBack-Portable-{arch}.zip", "w") as archive:
+                  for name in ("PasteBack.exe", "THIRD-PARTY-NOTICES.txt"):
+                      payload = (artifact / arch / name).read_bytes()
+                      assert payload
+                      # Fixed timestamps keep ZIPs reproducible when retrying with the same validated artifacts.
+                      member = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+                      member.external_attr = 0o100644 << 16
+                      archive.writestr(member, payload, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+          PY
+          cd release-files
+          sha256sum PasteBack-Setup-{x86,x64}.exe PasteBack-Portable-{x86,x64}.zip > SHA256SUMS.txt
+
+      - name: Verify uploaded assets before publishing
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-files
+          assets=(PasteBack-Setup-{x86,x64}.exe PasteBack-Portable-{x86,x64}.zip SHA256SUMS.txt)
+          cat > ../release-notes.md <<'EOF'
+          PasteBack Windows 版使用原生 WPF 界面。长按 Ctrl+V 可选择本次运行期间复制的文字或图片，按 F 可按文本或图片文件名搜索。支持 WebP 图片、搜索命中高亮和外观设置。
+
+          - Windows 10 / 11 的 Intel 或 AMD 64 位系统请选择 **x64**。32 位 Windows 10 请选择 **x86**。
+          - 双击 Setup 安装到当前账户，或解压 Portable ZIP 后运行 PasteBack.exe。程序已包含 .NET 运行时。
+          - 升级时先从托盘退出旧版，再运行 Setup。安装程序沿用原目录，保留旧版历史文件；WPF 版显示本次会话的历史。
+          - SHA256SUMS.txt 提供两份安装包和两份便携 ZIP 的 SHA-256 校验值。
+          EOF
+
+          # A failed API request must not be mistaken for a missing release.
+          draft=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -ser --arg tag "$TAG" '
+            [.[][] | select(.tag_name == $tag)] |
+            if length == 0 then "missing" elif length == 1 then (.[0].draft | tostring)
+            else error("Multiple releases exist for this tag") end')
+          if [[ "$draft" == missing ]]; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --latest=false \
+              --title "PasteBack Windows ${TAG#windows-v}" --notes-file ../release-notes.md
+            draft=true
+          fi
+          if [[ "$draft" == true ]]; then
+            gh release upload "$TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          fi
+
+          # Read back every asset, including the checksum file. A retry may replace draft
+          # assets but never edits an already-published release with different content.
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | LC_ALL=C sort > ../remote-names
+          printf '%s\n' "${assets[@]}" | LC_ALL=C sort > ../expected-names
+          diff -u ../expected-names ../remote-names
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir ../verified
+          for name in "${assets[@]}"; do cmp "$name" "../verified/$name"; done
+          (cd ../verified && sha256sum --check SHA256SUMS.txt)
+          if [[ "$draft" == true ]]; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false \
+              --title "PasteBack Windows ${TAG#windows-v}" --notes-file ../release-notes.md
+          fi
